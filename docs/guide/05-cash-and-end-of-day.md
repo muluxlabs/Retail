@@ -26,7 +26,7 @@ A shift is one cashier's session on one till: it starts with counting the float 
 
 ![Closing a shift: the count is blind](images/shift-close-blind.jpg)
 
-**The shift report** explains the expected cash line by line: the float counted in, plus cash sales, plus customer payments taken, less float returned to the safe, less cash paid out to suppliers… = what should be in the till. It also shows the receipts rung up (first and last number), and takings by payment method.
+**The shift report** explains the expected cash line by line: the float counted in, plus cash sales, plus customer payments taken, less cash refunded to customers, less float returned to the safe, less cash paid out to suppliers… = what should be in the till. It also shows the receipts rung up (first and last number), and takings by payment method.
 
 ![A shift report](images/shift-report.jpg)
 
@@ -42,7 +42,7 @@ A shift is one cashier's session on one till: it starts with counting the float 
 
 **Cash › End of day** (supervisors and managers).
 
-**The X report** is the day so far at the branch, since the last close: number of receipts (first to last), total sales, discounts, net sales, cost of sales, gross profit, takings by payment method, and sales by cashier. Look at it any time; it changes nothing.
+**The X report** is the day so far at the branch, since the last close: number of receipts (first to last), total sales, discounts, returns (with the credit notes they were given on), net sales, cost of sales, gross profit, takings by payment method, and sales by cashier. Look at it any time; it changes nothing.
 
 ![The X report and closing the day](images/end-of-day-x-report.jpg)
 
@@ -52,7 +52,7 @@ A shift is one cashier's session on one till: it starts with counting the float 
 2. **Close the day** → **Yes, close the day**.
 3. The Z report is issued: a numbered, unchangeable record of the day — the receipts it covers, the takings, and each till's cash **expected, counted and over/short**. Any difference is posted to the till and raised as an exception.
 
-**Every sale is on exactly one Z report.** A Z report covers a *range of receipt numbers*, starting exactly where the previous one ended. A sale rung up while the day is being closed simply falls into the next one — never both, never neither.
+**Every sale is on exactly one Z report.** A Z report covers a *range of receipt numbers*, starting exactly where the previous one ended. A sale rung up while the day is being closed simply falls into the next one — never both, never neither. Credit notes work the same way: a refund counts on the day it is given, even when the goods were sold on an earlier day, so a Z report already issued never changes.
 
 Past Z reports are listed under the close form, and anyone with sales access can open and print them.
 

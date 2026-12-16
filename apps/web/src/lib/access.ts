@@ -13,7 +13,7 @@ export interface PermissionInfo {
 }
 
 export const AREAS: { name: string; permissions: string[] }[] = [
-  { name: 'Selling at the till', permissions: ['movement.post', 'product.quickadd', 'price.override', 'stock.override', 'shift.open', 'customer.enrol', 'customer.receive'] },
+  { name: 'Selling at the till', permissions: ['movement.post', 'product.quickadd', 'price.override', 'sale.return', 'stock.override', 'shift.open', 'customer.enrol', 'customer.receive'] },
   { name: 'Supervising the tills', permissions: ['shift.manage', 'day.close', 'cash.count', 'cash.move', 'cash.read'] },
   { name: 'Items and prices', permissions: ['product.read', 'product.write', 'price.write'] },
   { name: 'Stock', permissions: ['stock.read', 'stock.adjust', 'stock.opening', 'stock.reset', 'transfer.read', 'transfer.dispatch', 'transfer.receive'] },
@@ -26,6 +26,7 @@ export const AREAS: { name: string; permissions: string[] }[] = [
 export const PERMISSION_INFO: Record<string, PermissionInfo> = {
   'movement.post': { label: 'Sell at the till', opens: 'Sell' },
   'product.quickadd': { label: 'Add a missing item at the till (goes for review)' },
+  'sale.return': { label: 'Take goods back and refund a receipt', sensitive: true },
   'price.override': { label: 'Change a price or give a discount on a sale', sensitive: true },
   'stock.override': { label: 'Sell below zero stock', sensitive: true },
   'shift.open': { label: 'Open and close their own shift' },

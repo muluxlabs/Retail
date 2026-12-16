@@ -25,6 +25,7 @@ export const SCREENS: Screen[] = [
   { to: '/', label: 'Overview', area: 'Home', description: 'Today at a glance: sales, stock value, what is owed, exceptions.', permission: ['dashboard.read'], keywords: 'dashboard home summary today' },
 
   { to: '/sell', label: 'Sell', area: 'Selling and cash', description: 'The till: scan, take payment, print the receipt.', permission: ['movement.post'], keywords: 'till pos checkout receipt basket cashier' },
+  { to: '/customer-returns', label: 'Returns from customers', area: 'Selling and cash', description: 'Take goods back or correct wrong billing from a receipt number; credit notes.', permission: ['sale.return', 'sale.read'], keywords: 'refund return credit note wrong billing void receipt exchange' },
   { to: '/shifts', label: 'Shifts', area: 'Selling and cash', description: 'Every cashier’s shift, and whether their till was over or short.', permission: ['shift.manage', 'sale.read'], keywords: 'cashier session float blind count short over' },
   { to: '/cash', label: 'Cash custody', area: 'Selling and cash', description: 'Tills, safes and bank: what each holds; move and count cash.', permission: ['cash.read', 'cash.count', 'cash.move'], keywords: 'safe till float bank deposit count money' },
   { to: '/day-close', label: 'End of day', area: 'Selling and cash', description: 'The X report, and closing the day with the Z report.', permission: ['day.close', 'sale.read'], keywords: 'z report x report close day cash up takings' },
@@ -79,7 +80,7 @@ export const MAIN: { label: string; paths: string[] }[] = [
   { label: 'Cash', paths: ['/cash', '/shifts', '/day-close'] },
   { label: 'Buying', paths: ['/suppliers', '/reorder', '/orders', '/receive', '/returns', '/price-lists', '/payments', '/owed'] },
   { label: 'Stock', paths: ['/stock', '/not-moving', '/ledger', '/count', '/opening-stock', '/transfers'] },
-  { label: 'Reports', paths: ['/profit', '/sales', '/items', '/reports', '/insights'] },
+  { label: 'Reports', paths: ['/profit', '/sales', '/customer-returns', '/items', '/reports', '/insights'] },
   { label: 'Customers', paths: ['/customers', '/debtors', '/customers/import'] },
   { label: 'Exceptions', paths: ['/exceptions', '/audit'] },
   { label: 'Items', paths: ['/products', '/prices', '/products/import'] },

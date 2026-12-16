@@ -56,6 +56,27 @@ The **Complete sale** button lights up when the payment covers the total. Anythi
 - **This session** on the right lists the last receipts from this till; **Reprint** any of them.
 - If the connection drops while completing a sale, press **Complete sale** again: the same sale is recognised and you get the same receipt, never a second sale.
 
+## Returns and wrong billing
+
+When a customer brings goods back, or a receipt was billed wrong, use the **receipt number**. Supervisors, branch managers and administrators can do this; a cashier calls one of them (or is given the permission *Take goods back and refund a receipt*).
+
+1. Open **Return on a receipt** (top of the Sell screen), or **Reports › Returns**. Type the number printed on the receipt — in full, or just the digits — and **Open receipt**. From a receipt already on screen, press **Return items**.
+2. Every product on that receipt is listed: how many were sold, what was charged, and what has already come back on an earlier return.
+3. Say which it is:
+   - **Goods brought back** — the customer has returned the goods. For each item choose *Good: back on the shelf* or *Damaged: written off*.
+   - **Billed by mistake** — the goods never left: scanned twice, or the wrong item.
+4. Enter how many of each item are coming back, or press **Return everything**. The refund is worked out as you type. An item sold by the case can come back as single units.
+5. Say why, choose how the money is given back, and press **Refund … and issue credit note**.
+
+A numbered **credit note** (for example SHOP-CN-000012) is issued, ready to print and sign. At the same moment the stock goes back at the branch that sold it, the money leaves the till, and sales for the day are reduced.
+
+- **Never more than was sold.** The system remembers what has already come back, so a receipt cannot be refunded twice.
+- **Never more than was paid.** The refund is what the customer was charged, after any discount, whatever the price is today.
+- **The money goes back where it came from.** What was sold on account comes off the customer's account first; what was paid in points goes back as points; only the rest is handed over. Points earned on the returned goods are taken back.
+- **The original receipt is never changed.** The credit note points to it, and opening the receipt for a return again shows the credit notes against it.
+- Returns are made at the branch that sold the goods.
+- Every refund goes to the exception queue, so a second person can check it.
+
 ## Taking a payment on account
 
 **Take a payment on account** (top of the Sell screen) records money a customer brings in towards what they owe: choose the customer, the amount and how they paid; cash goes into the till you choose. They get a numbered payment receipt (RCP-…).

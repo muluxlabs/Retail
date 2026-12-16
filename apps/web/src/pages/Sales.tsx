@@ -7,17 +7,21 @@
  */
 
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import { ReceiptDialog } from '../components/Receipt.js';
 import { allPages } from '../lib/allPages.js';
 import { downloadCsv } from '../lib/csv.js';
 import { ReportTabs } from '../components/ReportTabs.js';
 import { api, ApiError, type Receipt } from '../lib/api.js';
+import { useAuth } from '../lib/auth.js';
 import { Button, Card, Empty, ErrorNote, Spinner, money, useAsync } from '../lib/ui.js';
 
 const PAGE = 50;
 
 export function Sales() {
+  const { can } = useAuth();
+  const nav = useNavigate();
   const [branchId, setBranchId] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -225,7 +229,14 @@ export function Sales() {
         )}
       </Card>
 
-      {receipt !== null && <ReceiptDialog receipt={receipt} closeLabel="Close" onClose={() => setReceipt(null)} />}
+      {receipt !== null && (
+        <ReceiptDialog
+          receipt={receipt}
+          closeLabel="Close"
+          onClose={() => setReceipt(null)}
+          onReturn={can('sale.return') ? () => nav(`/customer-returns?sale=${receipt.id}`) : undefined}
+        />
+      )}
     </div>
   );
 }

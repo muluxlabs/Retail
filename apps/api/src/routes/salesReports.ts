@@ -9,7 +9,9 @@
  *
  *   Total sales (gross)   what the items were priced at, before discounts
  *   - Discounts           reductions given on the till
- *   = Net sales           what the customers were actually charged
+ *   - Returns             refunded on credit notes given in the period, whenever
+ *                         the goods were sold (a past day's figures never move)
+ *   = Net sales           what the business kept
  *   - Cost of sales       what the goods sold had cost the business
  *   = Gross profit        net sales less cost of sales
  *   Gross margin          gross profit / net sales
@@ -65,6 +67,7 @@ interface Totals {
   units: number;
   gross: number;
   discounts: number;
+  returns: number;
   net: number;
   cost: number;
   costedNet: number;
@@ -74,15 +77,16 @@ interface Totals {
 
 /** The figures every cut shares. */
 const AGG = sql`
-  count(DISTINCT sale_id)::int                              AS receipts,
+  (count(DISTINCT sale_id) FILTER (WHERE NOT is_return))::int AS receipts,
   coalesce(sum(qty_base), 0)                                AS units,
   coalesce(sum(gross), 0)                                   AS gross,
   coalesce(sum(discount), 0)                                AS discounts,
+  coalesce(-sum(line_total) FILTER (WHERE is_return), 0)    AS returns,
   coalesce(sum(line_total), 0)                              AS net,
   coalesce(sum(cost), 0)                                    AS cost,
   coalesce(sum(line_total) FILTER (WHERE cost IS NOT NULL), 0) AS "costedNet",
   coalesce(sum(line_total) FILTER (WHERE cost IS NULL), 0)  AS "uncostedNet",
-  (count(*) FILTER (WHERE cost IS NULL))::int               AS "uncostedLines"
+  (count(*) FILTER (WHERE cost IS NULL AND NOT is_return))::int AS "uncostedLines"
 `;
 
 /** Raw aggregates to the accounting statement, with profit and margin worked out. */
@@ -94,12 +98,13 @@ function statement(t: Totals) {
     units: Number(t.units),
     gross: round2(t.gross),
     discounts: round2(t.discounts),
+    returns: round2(t.returns),
     net: round2(t.net),
     cost: round2(t.cost),
     grossProfit: profit,
     // On costed sales only; null when there is nothing to divide by.
     marginPercent: costedNet > 0 ? Math.round((profit / costedNet) * 10_000) / 100 : null,
-    avgBasket: Number(t.receipts) > 0 ? round2(Number(t.net) / Number(t.receipts)) : 0,
+    avgBasket: Number(t.receipts) > 0 ? round2((Number(t.net) + Number(t.returns)) / Number(t.receipts)) : 0,
     uncostedNet: round2(t.uncostedNet),
     uncostedLines: Number(t.uncostedLines),
   };
@@ -122,23 +127,21 @@ export async function registerSalesReportRoutes(app: FastifyInstance): Promise<v
     if (f.branchId !== undefined) parts.push(sql`AND s.branch_id = ${f.branchId}`);
     if (f.cashierId !== undefined) parts.push(sql`AND s.cashier_id = ${f.cashierId}`);
     if (f.categoryId !== undefined) parts.push(sql`AND p.category_id = ${f.categoryId}`);
-    if (f.productId !== undefined) parts.push(sql`AND l.product_id = ${f.productId}`);
+    if (f.productId !== undefined) parts.push(sql`AND s.product_id = ${f.productId}`);
     if (f.paymentTypeId !== undefined) {
-      parts.push(sql`AND EXISTS (SELECT 1 FROM sale_payment sp WHERE sp.sale_id = s.id AND sp.payment_type_id = ${f.paymentTypeId})`);
+      parts.push(sql`AND EXISTS (SELECT 1 FROM sale_payment sp WHERE sp.sale_id = s.sale_id AND sp.payment_type_id = ${f.paymentTypeId})`);
     }
     if (f.fromHour !== undefined) parts.push(sql`AND extract(hour FROM s.occurred_at AT TIME ZONE ${tz}) >= ${f.fromHour}`);
     if (f.toHour !== undefined) parts.push(sql`AND extract(hour FROM s.occurred_at AT TIME ZONE ${tz}) <= ${f.toHour}`);
 
     return sql`
-      SELECT s.id AS sale_id, s.branch_id, s.cashier_id, s.occurred_at,
+      SELECT s.sale_id, s.return_id, s.is_return, s.branch_id, s.cashier_id, s.occurred_at,
              (s.occurred_at AT TIME ZONE ${tz}) AS local_at,
-             l.product_id, l.qty_base, l.line_total, l.discount,
-             (l.line_total + l.discount) AS gross,
-             CASE WHEN l.unit_cost IS NULL THEN NULL ELSE l.qty_base * l.unit_cost END AS cost,
+             s.product_id, s.qty_base, s.line_total, s.discount, s.gross,
+             s.qty_base * s.unit_cost AS cost,
              p.category_id
-      FROM sale s
-      JOIN sale_line l ON l.sale_id = s.id
-      JOIN product p ON p.id = l.product_id
+      FROM trading_line s
+      JOIN product p ON p.id = s.product_id
       WHERE s.occurred_at >= (${from}::date)::timestamp AT TIME ZONE ${tz}
         AND s.occurred_at <  ((${to}::date + 1)::timestamp AT TIME ZONE ${tz})
         ${sql.join(parts, sql` `)}
@@ -247,15 +250,16 @@ export async function registerSalesReportRoutes(app: FastifyInstance): Promise<v
         24,
       ),
 
-      // What the receipts were paid with. Receipt-level: the amount applied to
-      // the bill on each tender, for every receipt that has an item in scope.
+      // What the receipts were paid with, less what was refunded the same way.
+      // Document-level: every receipt or credit note with an item in scope.
       sql<{ paymentTypeId: string; name: string; receipts: number; amount: number }>`
         WITH x AS (${cur})
         SELECT t.id AS "paymentTypeId", t.name, count(DISTINCT sp.sale_id)::int AS receipts,
                coalesce(sum(sp.amount), 0) AS amount
-        FROM sale_payment sp
+        FROM (SELECT sale_id, payment_type_id, amount FROM sale_payment WHERE sale_id IN (SELECT sale_id FROM x WHERE NOT is_return)
+              UNION ALL
+              SELECT NULL, payment_type_id, -amount FROM sale_return_payment WHERE return_id IN (SELECT return_id FROM x WHERE is_return)) sp
         JOIN payment_type t ON t.id = sp.payment_type_id
-        WHERE sp.sale_id IN (SELECT sale_id FROM x)
         GROUP BY t.id, t.name, t.sort_order
         ORDER BY sum(sp.amount) DESC
       `

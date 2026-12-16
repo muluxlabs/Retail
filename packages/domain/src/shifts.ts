@@ -56,6 +56,7 @@ export interface ShiftCash {
 
 const ORDER = [
   'sales_receipts',
+  'customer_refund',
   'customer_payment',
   'customer_payment_void',
   'float_issue',

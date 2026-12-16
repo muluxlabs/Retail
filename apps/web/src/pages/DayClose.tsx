@@ -56,6 +56,18 @@ function Figures({ f }: { f: DayFigures }) {
             <td className="text-ink-500 py-1.5 pl-3">Less: discounts</td>
             <td className="tnum py-1.5 text-right">{f.discounts === 0 ? '—' : `(${money(f.discounts)})`}</td>
           </tr>
+          <tr>
+            <td className="text-ink-500 py-1.5 pl-3">
+              Less: returns
+              {(f.creditNotes ?? 0) > 0 && (
+                <div className="text-ink-400 font-mono text-[11px]">
+                  {f.firstCreditNote}
+                  {f.lastCreditNote !== f.firstCreditNote && <> to {f.lastCreditNote}</>}
+                </div>
+              )}
+            </td>
+            <td className="tnum py-1.5 text-right" data-testid="day-returns">{(f.returns ?? 0) === 0 ? '—' : `(${money(f.returns ?? 0)})`}</td>
+          </tr>
           <tr className="font-semibold">
             <td className="py-1.5">Net sales</td>
             <td className="tnum py-1.5 text-right" data-testid="day-net">{money(f.net)}</td>
@@ -77,7 +89,7 @@ function Figures({ f }: { f: DayFigures }) {
         </tbody>
       </table>
       <div>
-        <div className="text-ink-500 mb-1 text-[11px] font-medium uppercase tracking-wider">Takings by payment method</div>
+        <div className="text-ink-500 mb-1 text-[11px] font-medium uppercase tracking-wider">Takings by payment method, less refunds</div>
         {f.byPayment.length === 0 ? (
           <p className="text-ink-400 text-[12.5px]">None</p>
         ) : (
@@ -204,7 +216,7 @@ export function DayClose() {
                     {p.lastClose === null ? 'Since the branch started trading' : `Since ${p.lastClose.closeNo}, ${shortDateTime(p.lastClose.at)}`}
                   </span>
                 </div>
-                {p.figures.receipts === 0 ? <p className="text-ink-400 text-[12.5px]">No sales since the last close.</p> : <Figures f={p.figures} />}
+                {p.figures.receipts === 0 && (p.figures.creditNotes ?? 0) === 0 ? <p className="text-ink-400 text-[12.5px]">No sales since the last close.</p> : <Figures f={p.figures} />}
               </Card>
 
               <Card className="px-4 py-4">

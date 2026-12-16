@@ -211,6 +211,8 @@ export interface SalesStatement {
   /** Total sales, before discounts. */
   gross: number;
   discounts: number;
+  /** Refunded on credit notes given in the period. */
+  returns: number;
   net: number;
   /** Cost of sales, on lines whose cost was known. */
   cost: number;
@@ -661,6 +663,11 @@ export interface DayFigures {
   receipts: number;
   gross: number;
   discounts: number;
+  /** Absent on Z reports closed before returns existed. */
+  returns?: number;
+  creditNotes?: number;
+  firstCreditNote?: string | null;
+  lastCreditNote?: string | null;
   net: number;
   cost: number;
   grossProfit: number;
@@ -884,7 +891,8 @@ export interface CustomerDetail {
       credit: number;
       items: { saleId: string; receiptNo: string; day: string; dueDay: string; amount: number; outstanding: number; daysOverdue: number }[];
     };
-    statement: { at: string; kind: 'sale' | 'payment' | 'void'; ref: string; description: string; id: string; debit: number; credit: number; balance: number }[];
+    returned: number;
+    statement: { at: string; kind: 'sale' | 'payment' | 'void' | 'return'; ref: string; description: string; id: string; debit: number; credit: number; balance: number }[];
   };
 }
 
@@ -977,6 +985,8 @@ export interface ShiftReport {
   opening: Counted;
   closing: Counted | null;
   sales: { receipts: number; net: number; firstReceipt: string | null; lastReceipt: string | null };
+  /** Cash refunds given from this till during the shift. */
+  refunds: { creditNotes: number; total: number };
   byPayment: { name: string; receipts: number; amount: number }[];
   cash: { opening: number; lines: { reason: string; amount: number }[]; other: number; expected: number };
 }
@@ -1029,6 +1039,87 @@ export interface Receipt {
   change: number;
   payments: { type: string; isCash: boolean; amount: number; tendered: number; reference: string | null }[];
   business: { name: string; address: string; phone: string; tin: string; footer: string; widthMm: number };
+}
+
+/** A receipt opened for a return: every line, and what can still come back. Quantities are in base units. */
+export interface ReturnableReceipt {
+  sale: {
+    id: string;
+    receiptNo: string;
+    occurredAt: string;
+    branch: { id: string; code: string; name: string };
+    cashier: { id: string; name: string };
+    till: string | null;
+    customer: { id: string; code: string; name: string } | null;
+    net: number;
+    currency: string;
+  };
+  lines: {
+    saleLineId: string;
+    lineNo: number;
+    productId: string;
+    sku: string;
+    name: string;
+    packLabel: string;
+    packBase: number;
+    baseUom: string;
+    isWeighed: boolean;
+    unitPrice: number;
+    soldBase: number;
+    returnedBase: number;
+    remainingBase: number;
+    lineTotal: number;
+    refunded: number;
+  }[];
+  paid: { id: string; name: string; isCash: boolean; amount: number; refunded: number }[];
+  tills: { id: string; name: string }[];
+  refundMethods: { id: string; name: string; isCash: boolean }[];
+  creditNotes: { id: string; creditNoteNo: string; occurredAt: string; total: number }[];
+}
+
+export interface CreditNote {
+  id: string;
+  creditNoteNo: string;
+  occurredAt: string;
+  kind: 'customer_return' | 'billing_error';
+  reason: string;
+  total: number;
+  currency: string;
+  returnedBy: string;
+  till: string | null;
+  branch: { id: string; code: string; name: string };
+  customer: { id: string; code: string; name: string } | null;
+  business: Receipt['business'];
+  sale: { id: string; receiptNo: string; occurredAt: string; net: number; cashier: string };
+  lines: {
+    lineNo: number;
+    productId: string;
+    sku: string;
+    name: string;
+    baseUom: string;
+    packLabel: string;
+    packBase: number;
+    qtyBase: number;
+    refund: number;
+    condition: 'resaleable' | 'damaged';
+  }[];
+  refunds: { typeId: string; type: string; isCash: boolean; amount: number; reference: string | null }[];
+}
+
+export interface CreditNoteSummary {
+  id: string;
+  creditNoteNo: string;
+  occurredAt: string;
+  kind: 'customer_return' | 'billing_error';
+  reason: string;
+  total: number;
+  saleId: string;
+  receiptNo: string;
+  branchCode: string;
+  branchName: string;
+  returnedBy: string;
+  itemCount: number;
+  refundedBy: string | null;
 }
 
 export interface SaleSummary {
@@ -1134,7 +1225,8 @@ export type ExceptionKind =
   | 'shift_variance'
   | 'loyalty_adjustment'
   | 'access_granted'
-  | 'items_removed';
+  | 'items_removed'
+  | 'sale_return';
 
 export type ExceptionState = 'open' | 'acknowledged' | 'cleared' | 'escalated';
 
@@ -1833,6 +1925,28 @@ export const api = {
 
   // -- sales: baskets, receipts, prices -------------------------------------
   paymentTypes: () => request<PaymentType[]>('/api/payment-types'),
+
+  // -- returns from customers ------------------------------------------------
+  findReceipt: (receiptNo: string) =>
+    request<{ items: { id: string; receiptNo: string; occurredAt: string; branchName: string; net: number }[] }>(
+      `/api/sale-returns/find${qs({ receiptNo })}`,
+    ),
+  returnableReceipt: (saleId: string) => request<ReturnableReceipt>(`/api/sale-returns/receipt/${saleId}`),
+  /** The id makes a retry the same return, not a second refund. */
+  giveReturn: (body: {
+    id: string;
+    saleId: string;
+    kind: 'customer_return' | 'billing_error';
+    reason: string;
+    lines: { saleLineId: string; qtyBase: number; condition: 'resaleable' | 'damaged' }[];
+    refundMethodId: string | null;
+    refundReference: string | null;
+    cashPointId: string | null;
+    expectedTotal: number;
+  }) => request<{ creditNote: CreditNote; replayed: boolean }>('/api/sale-returns', { method: 'POST', body: JSON.stringify(body) }),
+  creditNotes: (params: { branchId?: string; from?: string; to?: string; q?: string; limit?: number; offset?: number } = {}) =>
+    request<{ items: CreditNoteSummary[] }>(`/api/sale-returns${qs(params)}`),
+  creditNote: (id: string) => request<CreditNote>(`/api/sale-returns/${id}`),
 
   tills: (branchId: string) => request<Till[]>(`/api/branches/${branchId}/tills`),
 

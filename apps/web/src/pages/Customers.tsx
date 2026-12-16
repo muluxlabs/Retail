@@ -343,6 +343,7 @@ export function CustomerDetailPage() {
           <div className="tnum mt-1 text-[15px] font-semibold">
             {money(a.charged)} / {money(a.paid)}
           </div>
+          {a.returned > 0 && <div className="text-ink-500 text-[12px]">{money(a.returned)} credited for returns</div>}
         </Card>
       </div>
 

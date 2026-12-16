@@ -47,7 +47,8 @@ export type ExceptionKind =
   | 'shift_variance'
   | 'loyalty_adjustment'
   | 'access_granted'
-  | 'items_removed';
+  | 'items_removed'
+  | 'sale_return';
 
 export type ProductReviewState = 'approved' | 'pending';
 
@@ -352,7 +353,8 @@ export type CashReason =
   | 'supplier_payment'
   | 'supplier_payment_void'
   | 'customer_payment'
-  | 'customer_payment_void';
+  | 'customer_payment_void'
+  | 'customer_refund';
 
 /** One row per place cash can sit. See migration 005. */
 export interface CashPointTable {
@@ -474,6 +476,48 @@ export interface SalePaymentTable {
   payment_type_id: string;
   amount: number;
   tendered: number;
+  reference: string | null;
+}
+
+// -- returns from customers: the credit note (migration 025) ------------------------------------
+
+export interface SaleReturnTable {
+  id: string;
+  credit_note_no: string;
+  sale_id: string;
+  branch_id: string;
+  customer_id: string | null;
+  kind: 'customer_return' | 'billing_error';
+  reason: string;
+  returned_by: string;
+  cash_point_id: string | null;
+  shift_id: string | null;
+  total: number;
+  currency: ColumnType<string, string | undefined, never>;
+  occurred_at: ColumnType<Date, Date | string, never>;
+  recorded_at: Timestamp;
+}
+
+export interface SaleReturnLineTable {
+  id: Generated<string>;
+  return_id: string;
+  line_no: number;
+  sale_line_id: string;
+  product_id: string;
+  pack_id: string;
+  qty_base: number;
+  refund_total: number;
+  unit_cost: number | null;
+  condition: 'resaleable' | 'damaged';
+  movement_seq: number;
+  write_off_seq: number | null;
+}
+
+export interface SaleReturnPaymentTable {
+  id: Generated<string>;
+  return_id: string;
+  payment_type_id: string;
+  amount: number;
   reference: string | null;
 }
 
@@ -699,6 +743,8 @@ export interface CustomerBalanceView {
   charged: number;
   paid: number;
   balance: number;
+  /** Credited back to the account by returns. */
+  returned: number;
 }
 
 /** A supplier's price list, as imported: an unchangeable document. */
@@ -798,6 +844,10 @@ export interface DayCloseTable {
   cash_expected: number;
   cash_counted: number;
   cash_variance: number;
+  /** Credit notes covered, the same way receipts are; 0 on closes made before returns existed. */
+  from_credit_no: ColumnType<number, number | undefined, never>;
+  to_credit_no: ColumnType<number, number | undefined, never>;
+  returns_total: ColumnType<number, number | undefined, never>;
   detail: unknown;
   recorded_at: Timestamp;
 }
@@ -818,6 +868,9 @@ export interface Database {
   sale: SaleTable;
   sale_line: SaleLineTable;
   sale_payment: SalePaymentTable;
+  sale_return: SaleReturnTable;
+  sale_return_line: SaleReturnLineTable;
+  sale_return_payment: SaleReturnPaymentTable;
   supplier: SupplierTable;
   group_counter: GroupCounterTable;
   purchase_order: PurchaseOrderTable;

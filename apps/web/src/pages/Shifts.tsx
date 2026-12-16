@@ -199,6 +199,14 @@ export function ShiftReportPage() {
                 <td className="py-1.5">Net sales</td>
                 <td className="tnum py-1.5 text-right" data-testid="shift-net">{money(d.sales.net)}</td>
               </tr>
+              {d.refunds.creditNotes > 0 && (
+                <tr>
+                  <td className="text-ink-500 py-1.5">
+                    Cash refunds from this till <span className="text-[11px]">· {d.refunds.creditNotes}</span>
+                  </td>
+                  <td className="tnum py-1.5 text-right">({money(d.refunds.total)})</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </Card>

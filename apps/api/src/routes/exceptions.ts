@@ -33,6 +33,7 @@ const KINDS = [
   'loyalty_adjustment',
   'access_granted',
   'items_removed',
+  'sale_return',
 ] as const;
 
 const STATES = ['open', 'acknowledged', 'cleared', 'escalated'] as const;

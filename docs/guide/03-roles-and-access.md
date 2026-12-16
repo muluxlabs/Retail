@@ -62,6 +62,7 @@ What happens next:
 | Selling | Sell at the till | Sell, scan and search items at the till |
 | | Add a missing item at the till | Add an item not yet in the master (goes for review) |
 | | Change a price or give a discount *(sensitive)* | Sell away from the list price |
+| | Take goods back and refund a receipt *(sensitive)* | Returns from customers and wrong billing, by receipt number |
 | | Sell below zero stock *(sensitive)* | Complete a sale the stock ledger says is not possible |
 | | Open and close their own shift | Count the float in and cash out |
 | | Sign up a customer at the till | Name and phone, no credit |

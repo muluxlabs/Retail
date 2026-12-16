@@ -28,7 +28,7 @@ Branch managers see their own branches; choose one branch or all of them at the 
 
 **Reports › Sales and profit** — for any period (day, week, month, year or your own dates), branch, category, cashier or payment method:
 
-- the **trading account**: sales, discounts, net sales, cost of sales, gross profit and gross margin;
+- the **trading account**: sales, discounts, returns, net sales, cost of sales, gross profit and gross margin;
 - **this period beside the one before it**;
 - a chart by hour, day, week or month, and **time of day**;
 - **where the sales and profit come from**: by branch, category, item, cashier, payment method;
@@ -36,7 +36,7 @@ Branch managers see their own branches; choose one branch or all of them at the 
 
 ![Sales and profit](images/report-profit.jpg)
 
-**Reports › Sales receipts** lists every receipt; open any one to see or reprint it.
+**Reports › Sales receipts** lists every receipt; open any one to see or reprint it. **Reports › Returns** lists every credit note given to a customer, with the receipt it corrects, the reason, and who gave the refund. A return counts in the period it was given, against the cashier who made the sale.
 
 ![Sales receipts](images/report-sales.jpg)
 

@@ -2,7 +2,8 @@
  * Customers on credit: their accounts, and money received from them.
  *
  * What a customer owes is never stored: it is sales charged to their account
- * (the "on account" part of a receipt) less payments received and not voided.
+ * (the "on account" part of a receipt) less what returns credited back to it,
+ * less payments received and not voided.
  * A payment is one numbered document; cash taken goes into a named till or
  * safe in the same transaction, so that point's expected cash is right at the
  * next count. A payment made in error is voided, and the cash comes back out.
@@ -54,13 +55,15 @@ export interface CustomerAccount {
   balance: number;
   charged: number;
   paid: number;
+  /** Credited back by returns. */
+  returned: number;
   ageing: {
     buckets: { notDue: number; d1_30: number; d31_60: number; d61_90: number; over90: number };
     total: number;
     credit: number;
     items: { saleId: string; receiptNo: string; day: string; dueDay: string; amount: number; outstanding: number; daysOverdue: number }[];
   };
-  statement: { at: string; kind: 'sale' | 'payment' | 'void'; ref: string; description: string; id: string; debit: number; credit: number; balance: number }[];
+  statement: { at: string; kind: 'sale' | 'payment' | 'void' | 'return'; ref: string; description: string; id: string; debit: number; credit: number; balance: number }[];
 }
 
 export async function customerAccount(db: Db, customerId: string, asOf: Date = new Date()): Promise<CustomerAccount> {
@@ -77,7 +80,17 @@ export async function customerAccount(db: Db, customerId: string, asOf: Date = n
     FROM customer_payment p JOIN payment_type t ON t.id = p.payment_type_id
     WHERE p.customer_id = ${customerId}::uuid ORDER BY p.received_at`.execute(db);
 
+  const backs = await sql<{ id: string; saleId: string; creditNoteNo: string; receiptNo: string; at: Date; amount: number }>`
+    SELECT r.id, r.sale_id AS "saleId", r.credit_note_no AS "creditNoteNo", s.receipt_no AS "receiptNo", r.occurred_at AS at, rp.amount
+    FROM sale_return r JOIN sale_return_payment rp ON rp.return_id = r.id AND rp.payment_type_id = 'account' JOIN sale s ON s.id = r.sale_id
+    WHERE r.customer_id = ${customerId}::uuid ORDER BY r.occurred_at`.execute(db);
+  const backOf = (saleId: string): number => backs.rows.filter((b) => b.saleId === saleId).reduce((s, b) => s + toCents(Number(b.amount)), 0);
+
   const entries = [
+    ...backs.rows.map((b) => ({
+      at: iso(b.at), kind: 'return' as const, id: b.id, ref: b.creditNoteNo,
+      description: `Goods returned from ${b.receiptNo}`, debitCents: 0, creditCents: toCents(Number(b.amount)),
+    })),
     ...sales.rows.map((s) => ({
       at: iso(s.at), kind: 'sale' as const, id: s.id, ref: s.receiptNo,
       description: `Sale on account at ${s.branch}`, debitCents: toCents(Number(s.charged)), creditCents: 0,
@@ -92,22 +105,26 @@ export async function customerAccount(db: Db, customerId: string, asOf: Date = n
     })),
   ];
   // The domain statement speaks of suppliers' kinds; map ours onto it and back.
-  const kindMap = { sale: 'received', payment: 'payment', void: 'void' } as const;
+  const kindMap = { sale: 'received', payment: 'payment', void: 'void', return: 'return' } as const;
   const run = runStatement(entries.map((e) => ({ ...e, kind: kindMap[e.kind], ourKind: e.kind })));
   const charged = entries.reduce((s, e) => s + (e.kind === 'sale' ? e.debitCents : 0), 0);
   const paid = entries.reduce((s, e) => s + (e.kind === 'payment' ? e.creditCents : e.kind === 'void' ? -e.debitCents : 0), 0);
 
+  const returned = entries.reduce((s, e) => s + (e.kind === 'return' ? e.creditCents : 0), 0);
+
+  // A return settles the receipt it came from, not the oldest one.
   const ageing = ageDeliveries(
     sales.rows.map((s) => {
       const day = dayIn(tz, s.at);
-      return { id: s.id, day, cents: toCents(Number(s.charged)), dueDay: dueDay(day, Number(c.credit_days)) };
+      return { id: s.id, day, cents: toCents(Number(s.charged)) - backOf(s.id), dueDay: dueDay(day, Number(c.credit_days)) };
     }),
     paid,
     dayIn(tz, asOf),
   );
   const receiptOf = new Map(sales.rows.map((s) => [s.id, s.receiptNo]));
   return {
-    balance: fromCents(charged - paid),
+    balance: fromCents(charged - returned - paid),
+    returned: fromCents(returned),
     charged: fromCents(charged),
     paid: fromCents(paid),
     ageing: {

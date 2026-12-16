@@ -62,6 +62,7 @@ export const EXCEPTION_LABEL: Record<ExceptionKind, string> = {
   loyalty_adjustment: 'Loyalty points changed by hand',
   access_granted: 'Access given beyond a role',
   items_removed: 'Many items removed at once',
+  sale_return: 'Refund given to a customer',
 };
 
 /**
@@ -85,6 +86,7 @@ export const EXCEPTION_WHY: Record<ExceptionKind, string> = {
   loyalty_adjustment: 'Points are worth money at the till. Check who changed a customer\'s points, by how many, and the reason given.',
   access_granted: 'Someone was given a permission their role does not include. Check it is still needed, and who gave it.',
   items_removed: 'Ten or more items were deleted or archived in one go. Check it was meant: archived items can be restored in the item master.',
+  sale_return: 'Money was given back on a receipt. Check the goods really came back, and who sold and who refunded them.',
 };
 
 // -- primitives --------------------------------------------------------------

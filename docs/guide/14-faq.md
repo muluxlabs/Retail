@@ -34,6 +34,12 @@ It would take them over their credit limit. The message says how much credit is 
 **The internet dropped while I pressed Complete sale.**
 Press it again when the connection is back. The same sale is recognised; you get the same receipt, not a second sale.
 
+**A customer has brought something back, or I charged for the wrong thing.**
+A supervisor or manager opens **Return on a receipt** on the Sell screen and types the receipt number. Every item on it is listed; choose what is coming back. See [Returns and wrong billing](04-selling.md#returns-and-wrong-billing).
+
+**"Only 2 of … can still be returned on this receipt."**
+Some of them have already come back. The credit notes are listed at the top of the receipt; open them to see when, and who gave the refund.
+
 **How do I reprint a receipt?**
 **This session** on the right of the Sell screen → **Reprint**. Older receipts: **Reports › Sales receipts** (with sales access).
 

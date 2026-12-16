@@ -3,7 +3,7 @@
  *
  * The trading account of the business, for any period and any slice of it:
  *
- *   Total sales  -  Discounts  =  Net sales
+ *   Total sales  -  Discounts  -  Returns  =  Net sales
  *   Net sales  -  Cost of sales  =  Gross profit        (gross margin = profit / net sales)
  *
  * Shown three ways at once - headline figures, a chart over time, and the
@@ -55,7 +55,7 @@ interface Filters {
 const NO_FILTERS: Filters = { branchId: '', cashierId: '', categoryId: '', paymentTypeId: '', productId: '', fromHour: '', toHour: '' };
 
 const empty = (): SalesStatement => ({
-  receipts: 0, units: 0, gross: 0, discounts: 0, net: 0, cost: 0, grossProfit: 0,
+  receipts: 0, units: 0, gross: 0, discounts: 0, returns: 0, net: 0, cost: 0, grossProfit: 0,
   marginPercent: null, avgBasket: 0, uncostedNet: 0, uncostedLines: 0,
 });
 
@@ -372,8 +372,8 @@ export function Profit() {
 
           {/* -- headline figures ------------------------------------------------------------ */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6" data-testid="kpis">
-            <KpiTile label="Total sales" value={money(s.gross)} sub="before discounts" delta={<Delta pct={pctChange(s.gross, p.gross)} upIsGood versus={versus} />} />
-            <KpiTile label="Discounts" value={money(s.discounts)} sub="given at the till" delta={<Delta pct={pctChange(s.discounts, p.discounts)} upIsGood={false} versus={versus} />} />
+            <KpiTile label="Total sales" value={money(s.gross)} sub="before discounts and returns" delta={<Delta pct={pctChange(s.gross, p.gross)} upIsGood versus={versus} />} />
+            <KpiTile label="Discounts and returns" value={money(s.discounts + s.returns)} sub={`${money(s.discounts)} discounts, ${money(s.returns)} returned`} delta={<Delta pct={pctChange(s.discounts + s.returns, p.discounts + p.returns)} upIsGood={false} versus={versus} />} />
             <KpiTile label="Net sales" value={money(s.net)} sub={`${s.receipts.toLocaleString()} receipts`} delta={<Delta pct={pctChange(s.net, p.net)} upIsGood versus={versus} />} />
             <KpiTile label="Cost of sales" value={money(s.cost)} sub="what the goods cost" delta={<Delta pct={pctChange(s.cost, p.cost)} upIsGood={null} versus={versus} />} />
             <KpiTile label="Gross profit" value={money(s.grossProfit)} sub="net sales less cost of sales" delta={<Delta pct={pctChange(s.grossProfit, p.grossProfit)} upIsGood versus={versus} />} />
@@ -452,6 +452,7 @@ export function Profit() {
                     <tbody className="divide-ink-100 divide-y">
                       <StatementRow label="Total sales" now={s.gross} before={p.gross}  noBefore={p.receipts === 0} />
                       <StatementRow label="Less: discounts" now={-s.discounts} before={-p.discounts} indent  noBefore={p.receipts === 0} />
+                      <StatementRow label="Less: returns" now={-s.returns} before={-p.returns} indent  noBefore={p.receipts === 0} />
                       <StatementRow label="Net sales" now={s.net} before={p.net} strong  noBefore={p.receipts === 0} />
                       <StatementRow label="Less: cost of sales" now={-s.cost} before={-p.cost} indent  noBefore={p.receipts === 0} />
                       <StatementRow label="Gross profit" now={s.grossProfit} before={p.grossProfit} strong  noBefore={p.receipts === 0} />
@@ -497,7 +498,7 @@ export function Profit() {
                 />
                 <ChartCard
                   title="How customers paid"
-                  subtitle="Amount applied to the bill on each payment method"
+                  subtitle="Amount applied to the bill on each payment method, less refunds"
                   loading={report.loading}
                   chart={
                     <BarList

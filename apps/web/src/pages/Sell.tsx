@@ -463,6 +463,7 @@ export function Sell() {
           {can('customer.receive') && branchId !== '' && (
             <Button onClick={() => setReceiving(true)}>Take a payment on account</Button>
           )}
+          {can('sale.return') && <Button onClick={() => navigate('/customer-returns')}>Return on a receipt</Button>}
           <label className="block">
             <span className="text-ink-600 mb-1 block text-[11px] font-medium uppercase tracking-wider">Branch</span>
             <select
@@ -975,6 +976,11 @@ export function Sell() {
                       <button className="text-accent-700 hover:underline" onClick={() => void reprint(r.id)}>
                         Reprint
                       </button>
+                      {can('sale.return') && (
+                        <button className="text-accent-700 hover:underline" onClick={() => navigate(`/customer-returns?sale=${r.id}`)}>
+                          Return
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>

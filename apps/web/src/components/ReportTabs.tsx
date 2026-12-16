@@ -12,6 +12,7 @@ const TABS = [
   { to: '/profit', label: 'Sales and profit', permission: 'sale.read' },
   { to: '/items', label: 'Item analysis', permission: 'sale.read' },
   { to: '/sales', label: 'Receipts', permission: 'sale.read' },
+  { to: '/customer-returns', label: 'Returns', permission: 'sale.read' },
   { to: '/reports', label: 'Stock movement', permission: 'stock.read' },
   { to: '/insights', label: 'Insights', permission: 'dashboard.read', also: ['sale.read', 'stock.read'] },
 ] as const;

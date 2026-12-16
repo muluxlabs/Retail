@@ -129,6 +129,10 @@ Paths are relative to `/api`. **Permission** is what the signed-in account needs
 | POST | `/sales/checkout` | movement.post | Record a sale (see above) |
 | GET | `/sales?branchId=&from=&to=&q=` | sale.read | Sales receipts |
 | GET | `/sales/:id` | movement.post or sale.read | One receipt, within the account's branches |
+| GET | `/sale-returns/find?receiptNo=` | sale.return | Find a receipt by its number (in full, or the digits) |
+| GET | `/sale-returns/receipt/:saleId` | sale.return | Everything on the receipt, what has come back and what still can |
+| POST | `/sale-returns` | sale.return | Take goods back and refund: `{id, saleId, kind: customer_return\|billing_error, reason, lines:[{saleLineId, qtyBase, condition}], refundMethodId, cashPointId, expectedTotal}` → the credit note |
+| GET | `/sale-returns`, `/sale-returns/:id` | sale.return or sale.read | Credit notes |
 | POST | `/scans/unlisted` | movement.post | Log a scan that matched nothing |
 | GET | `/customers/lookup?q=` | movement.post | Find a customer at the till (credit left, points) |
 | POST | `/customers/enrol` | customer.enrol | Sign up a customer (name, phone) |

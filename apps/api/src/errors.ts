@@ -80,6 +80,8 @@ const STATUS_BY_CODE: Record<string, number> = {
   // Loyalty: not valid as asked (switched off, not whole points); not enough points.
   INVALID_LOYALTY: 422,
   NOT_ENOUGH_POINTS: 409,
+  // A return that does not fit its receipt: more than was sold, or already returned.
+  INVALID_RETURN: 422,
   // Supplier price lists: nothing usable to read; a price would be below its cost.
   INVALID_PRICE_LIST: 422,
   PRICE_BELOW_COST: 422,

@@ -55,6 +55,7 @@ It was built to replace an older point-of-sale package whose numbers could not b
 | **X report / Z report** | X: the day so far. Z: the numbered, final close of the day. |
 | **GRN** | Goods received note — the record of a delivery. |
 | **PO** | Purchase order. |
+| **Credit note** | The record of goods taken back from a customer, or of wrong billing put right. It names the receipt it corrects. |
 | **PRN** | Purchase return note — goods sent back to a supplier. |
 | **Exception** | Something unusual, put in a queue for a named person to review. |
 | **Permission** | One thing a person may do (e.g. *Sell at the till*). Roles are bundles of permissions. |

@@ -80,7 +80,7 @@ export async function registerDashboardRoutes(app: FastifyInstance): Promise<voi
         .selectFrom('stock_movement')
         .select([
           sql<string>`to_char(occurred_at::date, 'YYYY-MM-DD')`.as('day'),
-          sql<number>`coalesce(sum(qty_base) filter (where reason = 'sale'), 0) * -1`.as('unitsSold'),
+          sql<number>`coalesce(sum(qty_base) filter (where reason in ('sale', 'sale_refund')), 0) * -1`.as('unitsSold'),
           sql<number>`coalesce(sum(qty_base) filter (where reason = 'grn'), 0)`.as('unitsReceived'),
         ])
         .where(sql<boolean>`occurred_at > now() - interval '30 days'`)

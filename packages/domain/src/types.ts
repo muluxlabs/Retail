@@ -40,7 +40,8 @@ export type ExceptionKind =
   | 'shift_variance'
   | 'loyalty_adjustment'
   | 'access_granted'
-  | 'items_removed';
+  | 'items_removed'
+  | 'sale_return';
 
 export type ExceptionState = 'open' | 'acknowledged' | 'cleared' | 'escalated';
 

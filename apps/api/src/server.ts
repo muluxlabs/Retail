@@ -37,6 +37,7 @@ import { registerItemImportRoutes } from './routes/itemImport.js';
 import { registerRecordImportRoutes } from './routes/recordImport.js';
 import { registerCustomerRoutes } from './routes/customers.js';
 import { registerSaleRoutes } from './routes/sales.js';
+import { registerSaleReturnRoutes } from './routes/saleReturns.js';
 import { registerSettingsRoutes } from './routes/settings.js';
 import { registerStockLedgerRoutes } from './routes/stockLedger.js';
 import { registerExportRoutes } from './routes/exports.js';
@@ -125,6 +126,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
       await api.register(registerProductRemovalRoutes);
       await api.register(registerInsightRoutes);
       await api.register(registerSaleRoutes);
+      await api.register(registerSaleReturnRoutes);
       await api.register(registerSalesReportRoutes);
       await api.register(registerProductReportRoutes);
       await api.register(registerSupplierRoutes);

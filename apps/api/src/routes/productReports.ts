@@ -139,14 +139,14 @@ export async function registerProductReportRoutes(app: FastifyInstance): Promise
         FROM mv GROUP BY product_id
       ),
       rev AS (
-        SELECT l.product_id,
-               coalesce(sum(l.line_total), 0) AS net,
-               coalesce(sum(l.qty_base * l.unit_cost), 0) AS cost,
-               coalesce(sum(l.line_total) FILTER (WHERE l.unit_cost IS NOT NULL), 0) AS "costedNet"
-        FROM sale s JOIN sale_line l ON l.sale_id = s.id
+        SELECT s.product_id,
+               coalesce(sum(s.line_total), 0) AS net,
+               coalesce(sum(s.qty_base * s.unit_cost), 0) AS cost,
+               coalesce(sum(s.line_total) FILTER (WHERE s.unit_cost IS NOT NULL), 0) AS "costedNet"
+        FROM trading_line s
         WHERE s.occurred_at >= ${start} AND s.occurred_at < ${end}
           ${branchClause(branchLimit, q.branchId, 's.branch_id')}
-        GROUP BY l.product_id
+        GROUP BY s.product_id
       )
       SELECT p.id AS "productId", p.sku, p.name AS "productName", coalesce(c.name, 'Uncategorised') AS "categoryName",
              a.opening, a.received, a.sold, a."transfersIn", a."transfersOut", a.adjustments, a.closing,
@@ -270,10 +270,10 @@ export async function registerProductReportRoutes(app: FastifyInstance): Promise
         WHERE m.product_id = ${id} AND m.occurred_at >= ${start} AND m.occurred_at < ${end} ${branchSql}
         GROUP BY 1 ORDER BY 1`.execute(app.db),
       sql<{ net: number; cost: number; costedNet: number }>`
-        SELECT coalesce(sum(l.line_total), 0) AS net, coalesce(sum(l.qty_base * l.unit_cost), 0) AS cost,
-               coalesce(sum(l.line_total) FILTER (WHERE l.unit_cost IS NOT NULL), 0) AS "costedNet"
-        FROM sale s JOIN sale_line l ON l.sale_id = s.id
-        WHERE l.product_id = ${id} AND s.occurred_at >= ${start} AND s.occurred_at < ${end}
+        SELECT coalesce(sum(s.line_total), 0) AS net, coalesce(sum(s.qty_base * s.unit_cost), 0) AS cost,
+               coalesce(sum(s.line_total) FILTER (WHERE s.unit_cost IS NOT NULL), 0) AS "costedNet"
+        FROM trading_line s
+        WHERE s.product_id = ${id} AND s.occurred_at >= ${start} AND s.occurred_at < ${end}
           ${branchClause(branchLimit, q.branchId, 's.branch_id')}`.execute(app.db),
     ]);
 

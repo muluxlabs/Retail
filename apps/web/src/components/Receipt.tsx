@@ -172,10 +172,13 @@ export function ReceiptDialog({
   receipt,
   onClose,
   closeLabel = 'New sale',
+  onReturn,
 }: {
   receipt: ReceiptData;
   onClose: () => void;
   closeLabel?: string;
+  /** Offered only to someone who may take goods back. */
+  onReturn?: (() => void) | undefined;
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -199,6 +202,7 @@ export function ReceiptDialog({
           <Button variant="primary" onClick={() => printReceipt(receipt.business.widthMm)}>
             Print receipt
           </Button>
+          {onReturn !== undefined && <Button onClick={onReturn}>Return items</Button>}
           <Button onClick={onClose}>{closeLabel}</Button>
         </div>
       </div>

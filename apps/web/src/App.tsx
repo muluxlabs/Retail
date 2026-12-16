@@ -32,6 +32,7 @@ import { Products } from './pages/Products.js';
 import { Receive } from './pages/Receive.js';
 import { Reports } from './pages/Reports.js';
 import { Sales } from './pages/Sales.js';
+import { CustomerReturns } from './pages/CustomerReturns.js';
 import { Sell } from './pages/Sell.js';
 import { Settings } from './pages/Settings.js';
 import { Stock } from './pages/Stock.js';
@@ -149,6 +150,7 @@ export function App() {
           <Route path="/" element={can('dashboard.read') ? <Dashboard /> : <Navigate to={home} replace />} />
           <Route path="/sell" element={<Guard permission="movement.post" home={home}><Sell /></Guard>} />
           <Route path="/sales" element={<Guard permission="sale.read" home={home}><Sales /></Guard>} />
+          <Route path="/customer-returns" element={<Guard permission={['sale.return', 'sale.read']} home={home}><CustomerReturns /></Guard>} />
           <Route path="/profit" element={<Guard permission="sale.read" home={home}><Profit /></Guard>} />
           <Route path="/items" element={<Guard permission="sale.read" home={home}><Items /></Guard>} />
           <Route path="/suppliers/import" element={<Guard permission="supplier.write" home={home}><RecordImport kind="suppliers" /></Guard>} />

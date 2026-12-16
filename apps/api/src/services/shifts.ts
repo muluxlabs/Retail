@@ -245,7 +245,13 @@ export async function shiftReport(db: Db, id: string) {
   const openedAt = row['opened_at'] as Date;
   const closedAt = (row['closed_at'] as Date | null) ?? null;
 
-  const [sales, byPayment, moves, nowOnHand] = await Promise.all([
+  const [refunds, sales, byPayment, moves, nowOnHand] = await Promise.all([
+    sql<{ notes: number; total: number }>`
+      SELECT count(DISTINCT r.id)::int AS notes, coalesce(sum(p.amount), 0) AS total
+      FROM sale_return r
+      JOIN sale_return_payment p ON p.return_id = r.id
+      JOIN payment_type t ON t.id = p.payment_type_id AND t.is_cash
+      WHERE r.shift_id = ${id}::uuid`.execute(db),
     sql<{ receipts: number; net: number; first: string | null; last: string | null }>`
       SELECT count(*)::int AS receipts, coalesce(sum(net_total), 0) AS net, min(receipt_no) AS first, max(receipt_no) AS last
       FROM sale WHERE shift_id = ${id}::uuid`.execute(db),
@@ -285,6 +291,8 @@ export async function shiftReport(db: Db, id: string) {
     opening: { expected: n(row['opening_expected']), counted: n(row['opening_counted']), variance: n(row['opening_variance']) },
     closing: closedAt === null ? null : { expected: n(row['closing_expected']), counted: n(row['closing_counted']), variance: n(row['closing_variance']) },
     sales: { receipts: n(sm?.receipts), net: n(sm?.net), firstReceipt: sm?.first ?? null, lastReceipt: sm?.last ?? null },
+    /** Cash refunds given from this till during the shift. */
+    refunds: { creditNotes: n(refunds.rows[0]?.notes), total: n(refunds.rows[0]?.total) },
     byPayment: byPayment.rows.map((p) => ({ name: p.name, receipts: n(p.receipts), amount: n(p.amount) })),
     cash: {
       opening: fromCents(cash.openingCents),

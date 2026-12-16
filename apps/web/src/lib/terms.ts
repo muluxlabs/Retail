@@ -87,6 +87,11 @@ export const CASH_REASON_TERMS: Record<string, Term> = {
     short: 'Cash sales',
     meaning: 'Cash taken from customers at the till, net of any change given.',
   },
+  customer_refund: {
+    label: 'Refunded to customers',
+    short: 'Refunds',
+    meaning: 'Cash given back out of a till for returned goods or wrong billing; each has a credit note.',
+  },
   opening_balance: {
     label: 'Opening cash introduced',
     short: 'Opening cash',
@@ -151,6 +156,7 @@ export const DOC_TYPE_TERMS: Record<string, string> = {
   OPENING: 'Opening stock',
   SUPPLIER_PAY: 'Supplier payment',
   SALE: 'Sales receipt',
+  SALE_RETURN: 'Credit note',
   TRANSFER: 'Inter-branch transfer',
   TRANSFER_CANCEL: 'Transfer cancelled',
   COUNT: 'Stock take',
