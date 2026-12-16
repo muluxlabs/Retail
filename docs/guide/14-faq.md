@@ -84,6 +84,9 @@ No. A mistake found after closing is corrected in the next day's records (for ex
 
 ## Prices and suppliers
 
+**"…'s invoice … was already received."**
+Someone has already entered that supplier invoice. Posting it again would count the stock, and what you owe, twice, so it is stopped. Open the goods received note it names to check. If the supplier really delivered the rest of the same invoice later, press **This is the rest of that invoice**.
+
 **A supplier's price list line didn't match.**
 The code on their list is not one of your barcodes or SKUs yet. Add the barcode to the item, or ask for your SKU on the list. Once a line is applied with their own code, it matches automatically next time.
 

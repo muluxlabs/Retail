@@ -58,6 +58,7 @@ export function Receive() {
   const [poId, setPoId] = useState(params.get('poId') ?? '');
   const [invoiceNo, setInvoiceNo] = useState('');
   const [invoiceDate, setInvoiceDate] = useState('');
+  const [alreadyIn, setAlreadyIn] = useState<{ message: string; invoiceNo: string; supplierId: string } | null>(null);
   const [invoiceTotal, setInvoiceTotal] = useState('');
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<PurchaseLine[]>([]);
@@ -112,9 +113,10 @@ export function Receive() {
   const supplierCosts = new Map((supplierItems.data?.items ?? []).map((i) => [i.packId, i.cost]));
   const canPost = branchId !== '' && supplierId !== '' && parsed.ok && !busy && (invoiceTotal.trim() === '' || invoiceCents !== null);
 
-  async function post() {
+  async function post(sameInvoiceConfirmed = false) {
     setBusy(true);
     setError(null);
+    setAlreadyIn(null);
     try {
       const r = await api.receiveGoods({
         id: grnId,
@@ -122,6 +124,7 @@ export function Receive() {
         supplierId,
         poId: poId === '' ? null : poId,
         supplierInvoiceNo: invoiceNo.trim() === '' ? null : invoiceNo.trim(),
+        ...(sameInvoiceConfirmed ? { sameInvoiceConfirmed } : {}),
         invoiceDate: invoiceDate === '' ? null : invoiceDate,
         invoiceTotal: invoiceCents,
         notes: notes.trim() === '' ? null : notes.trim(),
@@ -143,7 +146,8 @@ export function Receive() {
       setInvoiceTotal('');
       setNotes('');
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : String(e));
+      if (e instanceof ApiError && e.code === 'INVOICE_ALREADY_RECEIVED') setAlreadyIn({ message: e.message, invoiceNo, supplierId });
+      else setError(e instanceof ApiError ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -246,6 +250,14 @@ export function Receive() {
       </Card>
 
       {error !== null && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12.5px] text-red-800">{error}</div>}
+      {alreadyIn !== null && alreadyIn.invoiceNo === invoiceNo && alreadyIn.supplierId === supplierId && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900" role="alert" data-testid="invoice-already-in">
+          <span className="min-w-60 flex-1">{alreadyIn.message} If the supplier delivered the rest of that invoice later, you can go on.</span>
+          <Button onClick={() => void post(true)} disabled={!canPost}>
+            This is the rest of that invoice
+          </Button>
+        </div>
+      )}
       <div className="flex gap-2">
         <Button variant="primary" onClick={() => void post()} disabled={!canPost}>
           {busy ? <Spinner /> : null}

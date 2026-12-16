@@ -81,6 +81,7 @@ const grnBody = z.object({
   invoiceDate: day.nullable().optional(),
   invoiceTotal: money.nullable().optional(),
   notes: optText(500),
+  sameInvoiceConfirmed: z.boolean().optional(),
   lines: z
     .array(z.object({ productId: z.uuid(), packId: z.uuid(), qtyPacks, unitCost, poLineId: z.uuid().nullable().optional() }))
     .min(1, 'Add at least one item.')
@@ -505,6 +506,7 @@ export async function registerSupplierRoutes(app: FastifyInstance): Promise<void
       invoiceDate: b.invoiceDate ?? null,
       invoiceTotal: b.invoiceTotal ?? null,
       notes: b.notes ?? null,
+      sameInvoiceConfirmed: b.sameInvoiceConfirmed,
       lines: b.lines,
     });
     return reply.status(r.replayed ? 200 : 201).send(r);

@@ -61,6 +61,8 @@ const STATUS_BY_CODE: Record<string, number> = {
   // Buying: an order, delivery or payment that is not valid as asked.
   INVALID_PURCHASE: 422,
   PURCHASE_ORDER_NOT_OPEN: 409,
+  // The same supplier invoice, entered a second time.
+  INVOICE_ALREADY_RECEIVED: 409,
   PAYMENT_ALREADY_VOIDED: 409,
   PURCHASING_DOCUMENT_NOT_FOUND: 404,
   PROOF_REJECTED: 422,

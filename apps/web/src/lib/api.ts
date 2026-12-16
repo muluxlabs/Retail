@@ -457,6 +457,8 @@ export interface GrnInput {
   supplierId: string;
   poId?: string | null;
   supplierInvoiceNo?: string | null;
+  /** Another part of an invoice that is already in. */
+  sameInvoiceConfirmed?: boolean;
   invoiceDate?: string | null;
   invoiceTotal?: number | null;
   notes?: string | null;

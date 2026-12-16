@@ -21,6 +21,7 @@
 import { createHash } from 'node:crypto';
 
 import {
+  DomainError,
   ageDeliveries,
   costLineCents,
   costPerBaseUnit,
@@ -293,7 +294,15 @@ export interface GrnInput {
   invoiceDate?: string | null | undefined;
   invoiceTotal?: number | null | undefined;
   notes?: string | null | undefined;
+  /** The caller was told this invoice is already in, and says this is another part of it. */
+  sameInvoiceConfirmed?: boolean | undefined;
   lines: GrnLineInput[];
+}
+
+export class InvoiceAlreadyReceived extends DomainError {
+  constructor(supplier: string, invoiceNo: string, grnNo: string, on: string) {
+    super('INVOICE_ALREADY_RECEIVED', `${supplier}’s invoice ${invoiceNo} was already received on ${on} as ${grnNo}. Receiving it again would count the stock, and what you owe, twice.`, { grnNo });
+  }
 }
 
 export async function receiveGoods(db: Db, input: GrnInput): Promise<{ id: string; grnNo: string; totalCost: number; replayed: boolean }> {
@@ -320,6 +329,21 @@ async function runReceive(tx: Tx, input: GrnInput): Promise<{ id: string; grnNo:
 
   const branch = await tx.selectFrom('branch').select(['id', 'code', 'is_active']).where('id', '=', input.branchId).executeTakeFirst();
   if (branch === undefined || !branch.is_active) throw new InvalidPurchase('That branch is not available to receive goods.');
+
+  const invoiceNo = input.supplierInvoiceNo?.trim() ?? '';
+  if (invoiceNo !== '' && input.sameInvoiceConfirmed !== true) {
+    // Two people entering the same paper at once take turns, so the second one sees the first.
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`supplier-invoice:${input.supplierId}:${invoiceNo.toUpperCase()}`}, 0))`.execute(tx);
+    const dup = await tx
+      .selectFrom('goods_received')
+      .select(['grn_no', 'received_at'])
+      .where('supplier_id', '=', input.supplierId)
+      .where('id', '!=', input.id)
+      .where(sql<boolean>`upper(trim(supplier_invoice_no)) = ${invoiceNo.toUpperCase()}`)
+      .orderBy('received_at', 'desc')
+      .executeTakeFirst();
+    if (dup !== undefined) throw new InvoiceAlreadyReceived(supplier.name, invoiceNo, dup.grn_no, dayIn(await businessTimezone(tx), new Date(dup.received_at)));
+  }
 
   const packs = await loadPacks(tx, [...new Set(input.lines.map((l) => l.packId))]);
   checkLines(input.lines, packs);
