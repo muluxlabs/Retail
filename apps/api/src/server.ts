@@ -38,6 +38,7 @@ import { registerRecordImportRoutes } from './routes/recordImport.js';
 import { registerCustomerRoutes } from './routes/customers.js';
 import { registerSaleRoutes } from './routes/sales.js';
 import { registerSaleReturnRoutes } from './routes/saleReturns.js';
+import { registerApiKeyRoutes, registerOpenApiRoutes } from './routes/openApi.js';
 import { registerSettingsRoutes } from './routes/settings.js';
 import { registerStockLedgerRoutes } from './routes/stockLedger.js';
 import { registerExportRoutes } from './routes/exports.js';
@@ -139,6 +140,8 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
       await api.register(registerRecordImportRoutes);
       await api.register(registerCustomerRoutes);
       await api.register(registerPriceRoutes);
+      await api.register(registerApiKeyRoutes);
+      await api.register(registerOpenApiRoutes, { prefix: '/v1' });
     },
     { prefix: '/api' },
   );

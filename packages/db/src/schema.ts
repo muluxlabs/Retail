@@ -479,6 +479,26 @@ export interface SalePaymentTable {
   reference: string | null;
 }
 
+// -- keys for the open API (migration 026) ------------------------------------------------------
+
+export interface ApiKeyTable {
+  id: string;
+  name: string;
+  hint: string;
+  key_hash: string;
+  scopes: string[];
+  branch_id: string | null;
+  created_by: string;
+  created_at: Timestamp;
+  expires_at: ColumnType<Date | null, Date | null | undefined, never>;
+  revoked_at: ColumnType<Date | null, undefined, Date>;
+  revoked_by: ColumnType<string | null, undefined, string>;
+  last_used_at: ColumnType<Date | null, undefined, Date>;
+  request_count: ColumnType<string, undefined, never>;
+  window_start: ColumnType<Date | null, undefined, Date>;
+  window_count: ColumnType<number, undefined, number>;
+}
+
 // -- returns from customers: the credit note (migration 025) ------------------------------------
 
 export interface SaleReturnTable {
@@ -868,6 +888,7 @@ export interface Database {
   sale: SaleTable;
   sale_line: SaleLineTable;
   sale_payment: SalePaymentTable;
+  api_key: ApiKeyTable;
   sale_return: SaleReturnTable;
   sale_return_line: SaleReturnLineTable;
   sale_return_payment: SaleReturnPaymentTable;

@@ -32,6 +32,7 @@ import { Products } from './pages/Products.js';
 import { Receive } from './pages/Receive.js';
 import { Reports } from './pages/Reports.js';
 import { Sales } from './pages/Sales.js';
+import { ApiKeys } from './pages/ApiKeys.js';
 import { CustomerReturns } from './pages/CustomerReturns.js';
 import { Sell } from './pages/Sell.js';
 import { Settings } from './pages/Settings.js';
@@ -205,6 +206,7 @@ export function App() {
           <Route path="/insights" element={<Guard permission="dashboard.read" home={home}><Insights /></Guard>} />
           <Route path="/users/:id/access" element={<Guard permission="user.read" home={home}><UserAccessPage /></Guard>} />
           <Route path="/branches" element={<Guard permission="branch.manage" home={home}><Branches /></Guard>} />
+          <Route path="/connections" element={<Guard permission="api.manage" home={home}><ApiKeys /></Guard>} />
           <Route path="/settings" element={<Guard permission="settings.manage" home={home}><Settings /></Guard>} />
           <Route path="*" element={<Navigate to={home} replace />} />
         </Routes>

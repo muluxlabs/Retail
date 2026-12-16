@@ -14,6 +14,7 @@ export const AUDIT_GROUPS: { name: string; actions: string[] }[] = [
   { name: 'Returns from customers', actions: ['SALE_RETURNED'] },
   { name: 'Shifts and end of day', actions: ['SHIFT_OPENED', 'SHIFT_CLOSED', 'DAY_CLOSED'] },
   { name: 'Branches and settings', actions: ['BRANCH_CREATED', 'BRANCH_UPDATED', 'SETTING_CHANGED'] },
+  { name: 'Connections to other systems', actions: ['API_KEY_CREATED', 'API_KEY_REVOKED'] },
   { name: 'Exceptions', actions: ['EXCEPTION_CLEARED'] },
   { name: 'Exports', actions: ['RECORDS_EXPORTED'] },
 ];
@@ -64,6 +65,8 @@ export const AUDIT_LABEL: Record<string, string> = {
   CUSTOMER_PAID: 'Received a customer payment',
   CUSTOMER_PAYMENT_VOIDED: 'Voided a customer payment',
   SALE_RETURNED: 'Refunded a customer',
+  API_KEY_CREATED: 'Made an API key',
+  API_KEY_REVOKED: 'Revoked an API key',
   SHIFT_OPENED: 'Opened a shift',
   SHIFT_CLOSED: 'Closed a shift',
   DAY_CLOSED: 'Closed the day',

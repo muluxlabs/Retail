@@ -1041,6 +1041,27 @@ export interface Receipt {
   business: { name: string; address: string; phone: string; tin: string; footer: string; widthMm: number };
 }
 
+export type ApiScope = 'receipts' | 'invoices' | 'credit_notes';
+
+/** A key another system uses to read documents. The key itself is never in here. */
+export interface ApiKey {
+  id: string;
+  name: string;
+  /** Its first characters, to tell one from another. */
+  hint: string;
+  scopes: ApiScope[];
+  branchId: string | null;
+  branchName: string | null;
+  createdBy: string;
+  createdAt: string;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  revokedBy: string | null;
+  lastUsedAt: string | null;
+  requestCount: number;
+  status: 'active' | 'expired' | 'revoked';
+}
+
 /** A receipt opened for a return: every line, and what can still come back. Quantities are in base units. */
 export interface ReturnableReceipt {
   sale: {
@@ -2335,6 +2356,12 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+
+  apiKeys: () => request<{ items: ApiKey[] }>('/api/api-keys'),
+  /** The reply is the only time the key is ever sent. */
+  createApiKey: (body: { id: string; name: string; scopes: ApiScope[]; branchId: string | null; expiresInDays: number | null }) =>
+    request<{ id: string; key: string }>('/api/api-keys', { method: 'POST', body: JSON.stringify(body) }),
+  revokeApiKey: (id: string) => request<{ ok: true }>(`/api/api-keys/${id}/revoke`, { method: 'POST', body: JSON.stringify({}) }),
 
   settings: () => request<SettingRow[]>('/api/settings'),
 

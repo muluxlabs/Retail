@@ -41,6 +41,18 @@ Reports have their own **Export CSV** on the report itself: Stock on hand, Sales
 
 ![Branches](images/branches.jpg)
 
+## Connections (API keys)
+
+**Connections** (administrators) lets another system, such as an accounting package, read your **receipts, invoices and credit notes**.
+
+1. **New key**, and name the system that will use it.
+2. Choose what it may read, all branches or one, and when it expires.
+3. **Make the key**, then **Copy** it and give it to the person connecting the system. It is shown only once.
+
+A key can only read. It cannot sell, change or delete anything, and never shows what goods cost you. The list shows when each key was last used. **Revoke** one and it stops at once; its record stays. Making and revoking keys is on the audit log.
+
+Treat a key like a password: anyone holding it can read those documents. The person connecting the system will find what they need in the [API reference](12-api-reference.md#the-open-api-receipts-invoices-credit-notes).
+
 ## Settings
 
 **Settings** (administrators, and anyone given *Change system settings*). Each setting says what it does; changes are audited.

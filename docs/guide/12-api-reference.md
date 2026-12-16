@@ -4,7 +4,54 @@ Everything the screens do goes through one HTTP JSON API, so anything a person c
 
 **Base URL:** `https://<your-system>/api` (for the live system: `https://retail-five-pi.vercel.app/api`)
 
-> **Status of external access.** Today the API authenticates with the same signed-in session the screens use. There are no separate API keys yet. For an integration, create a **dedicated staff account** (e.g. *Website integration*) and give it only the permissions it needs — see [Roles and access](03-roles-and-access.md). Everything it does is recorded under that account's name. Dedicated API keys and webhooks are on the roadmap.
+There are two ways in:
+
+| You want to… | Use |
+|---|---|
+| **Read receipts, invoices and credit notes** — accounting, tax, reporting | The **open API** below, with an API key |
+| Do anything else a person can do — record sales, read stock, add customers | A **dedicated staff account** (e.g. *Website integration*) with only the permissions it needs — see [Roles and access](03-roles-and-access.md) and *Signing in* below |
+
+## The open API: receipts, invoices, credit notes
+
+**Getting a key.** An administrator opens **Connections**, chooses **New key**, names the system that will use it, and picks what it may read, for which branch, and when it expires. The key is shown **once**. It can be revoked there at any moment, and stops working at once. Make one key per system.
+
+**Using it.** Send it as a bearer token. Keys only read, and open nothing outside `/api/v1`.
+
+```bash
+curl -H "Authorization: Bearer YOUR_API_KEY" \
+     "https://<your-system>/api/v1/receipts?from=2026-10-01&limit=50"
+```
+
+| Method | Path | Gives |
+|---|---|---|
+| GET | `/api/v1/receipts`, `/api/v1/receipts/{number}` | Sales paid in full at the till |
+| GET | `/api/v1/invoices`, `/api/v1/invoices/{number}` | Sales charged, in whole or part, to a customer's account: with `chargedToAccount`, `dueDate` and (asked for singly) `outstanding` |
+| GET | `/api/v1/credit-notes`, `/api/v1/credit-notes/{number}` | Returns and corrected billing. `corrects` names the receipt or invoice |
+| GET | `/api/v1/openapi.json` | The full description of every field (OpenAPI 3.1; no key needed). Load it into Postman, Swagger or a code generator |
+
+- **Every sale is in exactly one list**: an invoice when any of it was charged to an account, otherwise a receipt. Import both and each sale is counted once. Net sales = receipts + invoices − credit notes.
+- **List filters**: `from` and `to` (days, inclusive, in the business's time zone), `branch` (a branch code), `limit` (up to 100).
+- **Keeping another system up to date.** Lists run oldest first and return `{ items, nextCursor, hasMore }`. Keep `nextCursor` and send it as `cursor` next time; you get only what is new, with nothing missed or repeated. A document reaches the list about 35 seconds after it is issued (by its number, at once).
+- **Documents never change.** A correction is a new credit note, so an imported document never needs importing again.
+- **Tax.** Amounts are what the customer was charged, including any tax. The system does not record tax separately.
+- **Limits.** 120 requests a minute per key; beyond that `429` with `Retry-After` in seconds.
+- Cost prices, margins and customers' phone numbers are never included.
+
+**One receipt:**
+
+```json
+{
+  "type": "receipt", "id": "…", "number": "RIVER-000318", "issuedAt": "2026-10-31T08:15:00.000Z", "date": "2026-10-31", "currency": "USD",
+  "seller": { "name": "…", "address": "…", "phone": "…", "taxNumber": "…" },
+  "branch": { "code": "RIVER", "name": "Riverside" }, "till": "Till 1", "cashier": "…", "customer": null,
+  "lines": [ { "lineNo": 1, "sku": "SUGAR-2KG", "description": "White sugar 2kg", "unit": "single", "quantity": 2, "unitPrice": 2.10, "discount": 0, "total": 4.20 } ],
+  "gross": 4.20, "discount": 0, "total": 4.20,
+  "payments": [ { "method": "cash", "name": "Cash", "amount": 4.20, "reference": null } ],
+  "creditNotes": []
+}
+```
+
+The rest of this chapter is the full API, used with a staff account.
 
 ## Signing in
 
@@ -209,6 +256,7 @@ Paths are relative to `/api`. **Permission** is what the signed-in account needs
 
 | Method | Path | Permission | Purpose |
 |---|---|---|---|
+| GET · POST | `/api-keys`, `/api-keys/:id/revoke` | api.manage | Keys for the open API |
 | GET · POST · PATCH | `/users`, `/users/:id` | user.read / user.manage | Staff accounts |
 | POST | `/users/:id/reset-password` | user.manage | New temporary password |
 | GET | `/users/:id/access` | user.read | A person's effective access |

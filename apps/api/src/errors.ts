@@ -82,6 +82,10 @@ const STATUS_BY_CODE: Record<string, number> = {
   NOT_ENOUGH_POINTS: 409,
   // A return that does not fit its receipt: more than was sold, or already returned.
   INVALID_RETURN: 422,
+  // The open API: no key or a bad one; too many requests; a cursor we never gave.
+  INVALID_API_KEY: 401,
+  RATE_LIMITED: 429,
+  INVALID_CURSOR: 422,
   // Supplier price lists: nothing usable to read; a price would be below its cost.
   INVALID_PRICE_LIST: 422,
   PRICE_BELOW_COST: 422,

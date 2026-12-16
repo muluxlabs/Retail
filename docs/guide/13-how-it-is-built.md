@@ -84,5 +84,5 @@ The full regression (20+ API suites, 15 browser suites) runs on a freshly built 
 - One currency (USD); no second currency yet.
 - No fiscal-device (ZIMRA) integration yet — it needs the business's own tax credentials and device.
 - Receipts print through the browser; there is no direct ESC/POS or cash-drawer driver.
-- API access uses staff sessions; dedicated API keys and webhooks are not built yet.
+- API keys read receipts, invoices and credit notes only; anything else uses a staff session. Webhooks are not built yet.
 - The overview dashboard and the stock-on-hand list show all branches to anyone allowed to read them. Stock at other branches is visible on purpose, so a manager can see where to ask for a transfer.
