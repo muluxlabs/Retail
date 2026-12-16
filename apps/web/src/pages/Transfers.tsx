@@ -18,6 +18,7 @@ import { useLocation } from 'react-router-dom';
 
 import { api, ApiError, type Branch, type Product, type TransferDetail, type TransferSummary } from '../lib/api.js';
 import { useAuth } from '../lib/auth.js';
+import { useMyBranches } from '../lib/myBranches.js';
 import { Badge, Button, Card, Empty, ErrorNote, money, qty, Spinner, useAsync } from '../lib/ui.js';
 
 const STATE_TONE: Record<string, 'neutral' | 'warn' | 'good' | 'bad'> = {
@@ -33,6 +34,8 @@ export function Transfers() {
   const [state, setState] = useState('');
   const [dispatching, setDispatching] = useState(prefill !== undefined);
   const [openId, setOpenId] = useState<string | null>(null);
+
+  const [sent, setSent] = useState<{ reference: string; replayed: boolean; from: string; to: string } | null>(null);
 
   const branches = useAsync(() => api.branches(), []);
   const transfers = useAsync(
@@ -51,7 +54,7 @@ export function Transfers() {
           </p>
         </div>
         {can('transfer.dispatch') && (
-          <Button variant="primary" onClick={() => setDispatching((v) => !v)}>
+          <Button variant="primary" onClick={() => { setSent(null); setDispatching((v) => !v); }}>
             {dispatching ? 'Cancel' : 'Dispatch stock'}
           </Button>
         )}
@@ -61,12 +64,21 @@ export function Transfers() {
         <DispatchForm
           branches={branches.data ?? []}
           initial={prefill}
-          onDispatched={() => {
+          onDispatched={(done) => {
             setDispatching(false);
+            setSent(done);
+            setOpenId(done.id);
             transfers.reload();
           }}
           onCancel={() => setDispatching(false)}
         />
+      )}
+
+      {sent !== null && (
+        <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[12.5px] text-emerald-900">
+          <b>{sent.reference}</b> {sent.replayed ? 'had already been sent; it was not sent a second time.' : 'sent.'} The goods are off {sent.from}’s stock now. {sent.to}’s
+          stock goes up when someone there opens this transfer and presses <b>Confirm receipt</b>.
+        </div>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -139,7 +151,7 @@ export function Transfers() {
                   </span>
                   <Badge tone={STATE_TONE[t.state] ?? 'neutral'}>{t.state}</Badge>
                 </button>
-                {openId === t.id && <Detail id={t.id} onChanged={() => transfers.reload()} />}
+                {openId === t.id && <Detail id={t.id} onChanged={() => { setSent(null); transfers.reload(); }} />}
               </li>
             ))}
           </ul>
@@ -180,7 +192,7 @@ function DispatchForm({
 }: {
   branches: Branch[];
   initial?: TransferPrefill | undefined;
-  onDispatched: () => void;
+  onDispatched: (done: { id: string; reference: string; replayed: boolean; from: string; to: string }) => void;
   onCancel: () => void;
 }) {
   const [originBranchId, setOriginBranchId] = useState(initial?.originBranchId ?? '');
@@ -190,6 +202,21 @@ function DispatchForm({
   const [search, setSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // One id for this form: pressing twice, or retrying after a dropped connection, is the same transfer.
+  const [transferId] = useState(() => crypto.randomUUID());
+  const mine = useMyBranches();
+
+  const productIds = lines.map((l) => l.productId).join(',');
+  const held = useAsync(
+    () =>
+      originBranchId === '' || productIds === ''
+        ? Promise.resolve({ items: [] })
+        : api.transferStock(originBranchId, destinationBranchId, productIds.split(',')),
+    [originBranchId, destinationBranchId, productIds],
+  );
+  const heldOf = (productId: string) => (held.loading ? undefined : held.data?.items.find((i) => i.productId === productId));
+  const baseQty = (l: DraftLine): number => Number((Number(l.qtyPacks) * (l.packs.find((p) => p.id === l.packId)?.qtyBase ?? 0)).toFixed(4));
+  const nameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? '';
 
   const results = useAsync(
     () =>
@@ -234,22 +261,26 @@ function DispatchForm({
     const pack = l.packs.find((p) => p.id === l.packId);
     return pack !== undefined && Number(l.qtyPacks) > 0;
   });
+  const short = readyLines.filter((l) => {
+    const h = heldOf(l.productId);
+    return h !== undefined && baseQty(l) > h.origin;
+  });
+  // A line with no quantity would be left behind without a word.
+  const blank = lines.length - readyLines.length;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      await api.dispatchTransfer({
+      const done = await api.dispatchTransfer({
+        transferId,
         originBranchId,
         destinationBranchId,
         ...(notes.trim() === '' ? {} : { notes: notes.trim() }),
-        lines: readyLines.map((l) => {
-          const pack = l.packs.find((p) => p.id === l.packId)!;
-          return { productId: l.productId, qtyDispatched: Number(l.qtyPacks) * pack.qtyBase };
-        }),
+        lines: readyLines.map((l) => ({ productId: l.productId, qtyDispatched: baseQty(l) })),
       });
-      onDispatched();
+      onDispatched({ ...done, from: nameOf(originBranchId), to: nameOf(destinationBranchId) });
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e));
     } finally {
@@ -270,7 +301,7 @@ function DispatchForm({
               className="border-ink-200 focus:border-accent-500 w-full rounded-lg border bg-white px-2.5 py-1.5 text-[12.5px] outline-none"
             >
               <option value="">Select a branch…</option>
-              {branches.map((b) => (
+              {mine.list.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
                 </option>
@@ -306,7 +337,9 @@ function DispatchForm({
             <div className="mb-2 space-y-2">
               {lines.map((line) => {
                 const pack = line.packs.find((p) => p.id === line.packId);
-                const qtyBase = pack !== undefined && line.qtyPacks !== '' ? Number(line.qtyPacks) * pack.qtyBase : null;
+                const qtyBase = pack !== undefined && line.qtyPacks !== '' ? baseQty(line) : null;
+                const h = heldOf(line.productId);
+                const over = h !== undefined && qtyBase !== null && qtyBase > h.origin;
                 return (
                   <div
                     key={line.key}
@@ -345,6 +378,20 @@ function DispatchForm({
                     >
                       ✕
                     </button>
+                    {h !== undefined && (
+                      <div data-testid="line-stock" className={`tnum col-span-full text-[11.5px] ${over ? 'font-medium text-red-600' : 'text-ink-500'}`}>
+                        {over ? (
+                          <>{nameOf(originBranchId)} has only {qty(h.origin)} {line.baseUom} on the books.</>
+                        ) : (
+                          <>
+                            {nameOf(originBranchId)}: {qty(h.origin)}{qtyBase !== null && qtyBase > 0 && <> → <b>{qty(h.origin - qtyBase)}</b></>}
+                            {h.destination !== null && !sameBranch && (
+                              <> · {nameOf(destinationBranchId)}: {qty(h.destination)}{qtyBase !== null && qtyBase > 0 && <> → <b>{qty(h.destination + qtyBase)}</b> once received</>}</>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -396,7 +443,7 @@ function DispatchForm({
           <Button
             type="submit"
             variant="primary"
-            disabled={busy || sameBranch || readyLines.length === 0 || originBranchId === '' || destinationBranchId === ''}
+            disabled={busy || sameBranch || readyLines.length === 0 || blank > 0 || short.length > 0 || originBranchId === '' || destinationBranchId === ''}
           >
             {busy ? <Spinner /> : null}
             Dispatch {readyLines.length > 0 ? `(${readyLines.length} line${readyLines.length === 1 ? '' : 's'})` : ''}
@@ -404,6 +451,9 @@ function DispatchForm({
           <Button type="button" variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
+          {blank > 0 && readyLines.length > 0 && (
+            <span className="text-[12px] text-amber-700">Enter a quantity for every item, or remove it.</span>
+          )}
         </div>
       </form>
     </Card>
@@ -419,6 +469,16 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
+/** A branch's stock of the item either side of the transfer, read back from the ledger. */
+function BeforeAfter({ before, after }: { before: number | null; after: number | null }) {
+  if (before === null || after === null) return <span className="text-ink-300">—</span>;
+  return (
+    <>
+      <span className="text-ink-400">{qty(before)} →</span> <b>{qty(after)}</b>
+    </>
+  );
+}
+
 // -- detail / receive -----------------------------------------------------------
 
 function Detail({ id, onChanged }: { id: string; onChanged: () => void }) {
@@ -427,6 +487,7 @@ function Detail({ id, onChanged }: { id: string; onChanged: () => void }) {
   const [received, setReceived] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   if (detail.loading) {
     return (
@@ -441,6 +502,9 @@ function Detail({ id, onChanged }: { id: string; onChanged: () => void }) {
   function receivedValue(line: TransferDetail['lines'][number]): string {
     return received[line.productId] ?? String(line.qtyDispatched);
   }
+
+  // An emptied box is "not filled in", never "none arrived".
+  const unfilled = d.lines.some((l) => receivedValue(l).trim() === '' || !(Number(receivedValue(l)) >= 0));
 
   async function confirmReceipt() {
     setBusy(true);
@@ -460,6 +524,7 @@ function Detail({ id, onChanged }: { id: string; onChanged: () => void }) {
   }
 
   async function cancel() {
+    setConfirmCancel(false);
     setBusy(true);
     setError(null);
     try {
@@ -502,6 +567,8 @@ function Detail({ id, onChanged }: { id: string; onChanged: () => void }) {
             <th className="px-2 py-1.5 text-right font-medium">Received</th>
             <th className="px-2 py-1.5 text-right font-medium">Variance</th>
             <th className="px-2 py-1.5 text-right font-medium">Value</th>
+            <th className="px-2 py-1.5 text-right font-medium">{d.originBranchCode} stock</th>
+            <th className="px-2 py-1.5 text-right font-medium">{d.destinationBranchCode} stock</th>
           </tr>
         </thead>
         <tbody className="divide-ink-100 divide-y">
@@ -534,6 +601,16 @@ function Detail({ id, onChanged }: { id: string; onChanged: () => void }) {
                 {line.variance === null ? '—' : `${line.variance > 0 ? '+' : ''}${qty(line.variance)}`}
               </td>
               <td className="tnum px-2 py-1.5 text-right">{line.valueImpact === null ? '—' : money(line.valueImpact)}</td>
+              <td data-testid="origin-move" className="tnum px-2 py-1.5 text-right whitespace-nowrap">
+                <BeforeAfter before={line.originBefore} after={line.originAfter} />
+              </td>
+              <td data-testid="destination-move" className="tnum px-2 py-1.5 text-right whitespace-nowrap">
+                {line.qtyReceived === null && d.state === 'dispatched' ? (
+                  <span className="text-ink-400">not received yet</span>
+                ) : (
+                  <BeforeAfter before={line.destinationBefore} after={line.destinationAfter} />
+                )}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -547,14 +624,27 @@ function Detail({ id, onChanged }: { id: string; onChanged: () => void }) {
       )}
 
       {d.state === 'dispatched' && can('transfer.receive') && (
-        <div className="mt-3 flex items-center gap-2">
-          <Button variant="primary" onClick={() => void confirmReceipt()} disabled={busy}>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button variant="primary" onClick={() => void confirmReceipt()} disabled={busy || unfilled}>
             {busy ? <Spinner /> : null}
             Confirm receipt
           </Button>
-          <Button variant="danger" onClick={() => void cancel()} disabled={busy}>
-            Cancel transfer
-          </Button>
+          {confirmCancel ? (
+            <>
+              <span className="text-[12px]">Put all of it back on {d.originBranchCode}’s stock?</span>
+              <Button variant="danger" onClick={() => void cancel()} disabled={busy}>
+                Yes, cancel the transfer
+              </Button>
+              <Button variant="ghost" onClick={() => setConfirmCancel(false)} disabled={busy}>
+                No
+              </Button>
+            </>
+          ) : (
+            <Button variant="danger" onClick={() => setConfirmCancel(true)} disabled={busy}>
+              Cancel transfer
+            </Button>
+          )}
+          {unfilled && <span className="text-[12px] text-amber-700">Enter what arrived for every item (0 if none did).</span>}
         </div>
       )}
     </div>

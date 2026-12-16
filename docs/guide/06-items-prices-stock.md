@@ -171,8 +171,10 @@ Only items you typed a count for are posted — an item left blank stays as it w
 
 **Transfers** moves stock from one branch (or the distribution centre) to another in two steps, done by different people:
 
-1. **Dispatch** at the sending branch — stock leaves immediately and is *in transit*.
-2. **Receive** at the receiving branch — they confirm what actually arrived. Shortages or extras are costed and raised as *lost in transit* exceptions.
+1. **Dispatch** at the sending branch — stock leaves immediately and is *in transit*. As you enter each quantity the form shows what both branches hold now and what they will hold after; it will not send more than the sending branch has on the books.
+2. **Receive** at the receiving branch — open the transfer and press **Confirm receipt**. Their stock goes up only then, by exactly what you say arrived. Shortages or extras are costed and raised as *lost in transit* exceptions.
+
+Open any transfer to see each item's stock **before → after** at both branches, read from the stock ledger. A transfer can be received once; it can be cancelled only while none of it has been received, which puts all of it back at the sending branch.
 
 ![Transfers](images/transfers.jpg)
 

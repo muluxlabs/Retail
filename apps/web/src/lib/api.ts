@@ -1255,6 +1255,11 @@ export interface TransferLine {
   unitCost: number | null;
   variance: number | null;
   valueImpact: number | null;
+  /** Stock on the books either side of this line's own movements; null until each is posted. */
+  originBefore: number | null;
+  originAfter: number | null;
+  destinationBefore: number | null;
+  destinationAfter: number | null;
 }
 
 export interface TransferDetail {
@@ -2137,13 +2142,20 @@ export const api = {
       { method: 'POST', body: JSON.stringify(body) },
     ),
 
+  /** What both branches hold now of the items about to be sent. */
+  transferStock: (originBranchId: string, destinationBranchId: string, productIds: string[]) =>
+    request<{ items: { productId: string; origin: number; destination: number | null }[] }>(
+      `/api/transfers/stock${qs({ originBranchId, ...(destinationBranchId === '' ? {} : { destinationBranchId }), productIds: productIds.join(',') })}`,
+    ),
+
   dispatchTransfer: (body: {
+    transferId: string;
     originBranchId: string;
     destinationBranchId: string;
     notes?: string | null;
     lines: { productId: string; qtyDispatched: number }[];
   }) =>
-    request<{ id: string; reference: string }>('/api/transfers', {
+    request<{ id: string; reference: string; replayed: boolean }>('/api/transfers', {
       method: 'POST',
       body: JSON.stringify(body),
     }),

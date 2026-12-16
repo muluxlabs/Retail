@@ -17,6 +17,7 @@ import {
   getTransfer,
   listTransfers,
   receiveTransfer,
+  stockAtBoth,
 } from '../services/transfer.js';
 import { assertInScope } from '../scope.js';
 import { parseBody, parseParams, parseQuery } from '../validation.js';
@@ -28,7 +29,18 @@ const listQuery = z.object({
   state: z.enum(['dispatched', 'received', 'cancelled']).optional(),
 });
 
+const stockQuery = z.object({
+  originBranchId: z.uuid(),
+  destinationBranchId: z.uuid().optional(),
+  productIds: z
+    .string()
+    .transform((s) => s.split(',').filter((x) => x !== ''))
+    .pipe(z.array(z.uuid()).min(1).max(200)),
+});
+
 const dispatchBody = z.object({
+  /** Made by the screen before it sends, so a retry or double click is recognised as the same transfer. */
+  transferId: z.uuid().optional(),
   originBranchId: z.uuid(),
   destinationBranchId: z.uuid(),
   notes: z.string().trim().max(1000).nullable().optional(),
@@ -51,6 +63,13 @@ export async function registerTransferRoutes(app: FastifyInstance): Promise<void
   app.get('/transfers', { onRequest: [app.requirePermission('transfer.read')] }, async (request) => {
     const q = parseQuery(listQuery, request.query);
     return { items: await listTransfers(app.db, q) };
+  });
+
+  /** What both branches hold of the items about to be sent. */
+  app.get('/transfers/stock', { onRequest: [app.requirePermission('transfer.dispatch')] }, async (request) => {
+    const q = parseQuery(stockQuery, request.query);
+    assertInScope(request, q.originBranchId);
+    return { items: await stockAtBoth(app.db, q) };
   });
 
   app.get(
@@ -83,7 +102,7 @@ export async function registerTransferRoutes(app: FastifyInstance): Promise<void
         return reply.status(401).send({ error: { code: 'NOT_AUTHENTICATED', message: 'Sign in.' } });
       }
       const created = await dispatchTransfer(app.db, { ...body, actorId: actor.personId });
-      return reply.status(201).send(created);
+      return reply.status(created.replayed ? 200 : 201).send(created);
     },
   );
 

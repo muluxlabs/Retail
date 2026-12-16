@@ -60,7 +60,10 @@ Something was sold that the records said was not there (an authorised override),
 Posted counts are never edited. Count it again and post the correct figure; the ledger shows both.
 
 **A transfer arrived short.**
-Receive what actually arrived. The shortfall is costed and raised as *lost in transit*.
+Receive what actually arrived (0 if nothing did). The shortfall is costed and raised as *lost in transit*.
+
+**I sent a transfer but the other branch's stock has not gone up.**
+It is still in transit. Someone at the receiving branch opens it in **Transfers** and presses **Confirm receipt**. Do not enter the goods there with *Goods received* or *Opening stock* as well: that adds them a second time, and takes nothing off the sending branch.
 
 ## Money
 

@@ -11,14 +11,46 @@
  * for "on a truck". See migration 004 for the full reasoning.
  */
 
-import { computeCountVariance, DomainError } from '@retail-ops/domain';
+import { computeCountVariance, DomainError, NegativeStockBlocked } from '@retail-ops/domain';
 import type { Database, TransferState } from '@retail-ops/db';
-import type { Kysely } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import { sql } from 'kysely';
 
 import { onHand, postMovementInTx, wac } from './stock.js';
 
 type Db = Kysely<Database>;
+type Tx = Transaction<Database>;
+
+/**
+ * Read a transfer and hold its row until the transaction ends.
+ *
+ * Receiving and cancelling both start by asking "is it still in transit?".
+ * Without the lock two requests arriving together both hear "yes": two
+ * receipts credit the destination twice, and a receipt beside a cancellation
+ * leaves the goods at BOTH branches. With it, the second one waits, then sees
+ * what the first one did.
+ */
+async function lockTransfer(tx: Tx, transferId: string) {
+  const transfer = await tx
+    .selectFrom('transfer')
+    .selectAll()
+    .where('id', '=', transferId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (transfer === undefined) {
+    throw new DomainError('TRANSFER_NOT_FOUND', `No transfer ${transferId}`, { transferId });
+  }
+  return transfer;
+}
+
+/** One line per item, in a fixed order, so overlapping transfers cannot deadlock. */
+function mergeLines(lines: DispatchLineInput[]): DispatchLineInput[] {
+  const byProduct = new Map<string, number>();
+  for (const l of lines) byProduct.set(l.productId, (byProduct.get(l.productId) ?? 0) + Math.abs(l.qtyDispatched));
+  return [...byProduct]
+    .map(([productId, q]) => ({ productId, qtyDispatched: Number(q.toFixed(4)) }))
+    .sort((a, b) => a.productId.localeCompare(b.productId));
+}
 
 async function nextReference(db: Db): Promise<string> {
   // nextval() returns bigint (Postgres OID 20). pool.ts installs a global
@@ -36,6 +68,8 @@ export interface DispatchLineInput {
 }
 
 export interface DispatchTransferInput {
+  /** Made by the screen before it sends, so a retry or a double click is the same transfer. */
+  transferId?: string | undefined;
   originBranchId: string;
   destinationBranchId: string;
   actorId: string;
@@ -54,6 +88,11 @@ export interface TransferLineView {
   unitCost: number | null;
   variance: number | null;
   valueImpact: number | null;
+  /** Stock on the books either side of this line's own movements. Null until each is posted. */
+  originBefore: number | null;
+  originAfter: number | null;
+  destinationBefore: number | null;
+  destinationAfter: number | null;
 }
 
 export interface TransferView {
@@ -88,11 +127,38 @@ export interface TransferView {
 export async function dispatchTransfer(
   db: Db,
   input: DispatchTransferInput,
-): Promise<{ id: string; reference: string }> {
+): Promise<{ id: string; reference: string; replayed: boolean }> {
   if (input.lines.length === 0) {
     throw new DomainError('INVALID_MOVEMENT', 'A transfer needs at least one line.', {});
   }
+  if (input.originBranchId === input.destinationBranchId) {
+    throw new DomainError('INVALID_MOVEMENT', 'The branch sending and the branch receiving must be different.', {});
+  }
 
+  const transferId = input.transferId ?? crypto.randomUUID();
+  const already = () =>
+    db.selectFrom('transfer').select(['id', 'reference']).where('id', '=', transferId).executeTakeFirst();
+  const before = await already();
+  if (before !== undefined) return { ...before, replayed: true };
+
+  try {
+    return { ...(await runDispatch(db, transferId, input)), replayed: false };
+  } catch (error) {
+    // Two identical requests racing: the loser returns the winner's transfer.
+    const e = error as { code?: string; constraint?: string } | null;
+    if (e?.code === '23505' && e.constraint === 'transfer_pkey') {
+      const won = await already();
+      if (won !== undefined) return { ...won, replayed: true };
+    }
+    throw error;
+  }
+}
+
+async function runDispatch(
+  db: Db,
+  transferId: string,
+  input: DispatchTransferInput,
+): Promise<{ id: string; reference: string }> {
   return db.transaction().execute(async (tx) => {
     const reference = await nextReference(tx);
     const occurredAt = input.occurredAt ?? new Date();
@@ -100,6 +166,7 @@ export async function dispatchTransfer(
     const transfer = await tx
       .insertInto('transfer')
       .values({
+        id: transferId,
         reference,
         origin_branch_id: input.originBranchId,
         destination_branch_id: input.destinationBranchId,
@@ -111,7 +178,7 @@ export async function dispatchTransfer(
       .returning(['id', 'reference'])
       .executeTakeFirstOrThrow();
 
-    for (const line of input.lines) {
+    for (const line of mergeLines(input.lines)) {
       const unitCost = await wac(tx, line.productId, input.originBranchId);
 
       // Delegates to the shared movement path, so the negative-stock policy
@@ -127,6 +194,18 @@ export async function dispatchTransfer(
         docType: 'TRANSFER',
         docId: transfer.id,
         occurredAt,
+      }).catch(async (error: unknown) => {
+        if (!(error instanceof NegativeStockBlocked)) throw error;
+        // Say WHICH item and where: "568 on hand" alone is no help on a 30-line transfer.
+        const [p, b] = await Promise.all([
+          tx.selectFrom('product').select('name').where('id', '=', line.productId).executeTakeFirst(),
+          tx.selectFrom('branch').select('name').where('id', '=', input.originBranchId).executeTakeFirst(),
+        ]);
+        throw new DomainError(
+          'NEGATIVE_STOCK_BLOCKED',
+          `${p?.name ?? 'This item'}: ${b?.name ?? 'the sending branch'} has ${String(error.detail['available'])} on the books, and ${line.qtyDispatched} were entered. Nothing was sent.`,
+          { ...error.detail, productId: line.productId },
+        );
       });
 
       await tx
@@ -166,15 +245,7 @@ export async function receiveTransfer(
   input: { actorId: string; lines: ReceiveLineInput[]; occurredAt?: Date | undefined },
 ): Promise<TransferView> {
   return db.transaction().execute(async (tx) => {
-    const transfer = await tx
-      .selectFrom('transfer')
-      .selectAll()
-      .where('id', '=', transferId)
-      .executeTakeFirst();
-
-    if (transfer === undefined) {
-      throw new DomainError('TRANSFER_NOT_FOUND', `No transfer ${transferId}`, { transferId });
-    }
+    const transfer = await lockTransfer(tx, transferId);
     if (transfer.state !== 'dispatched') {
       throw new DomainError(
         'TRANSFER_NOT_OPEN',
@@ -192,7 +263,7 @@ export async function receiveTransfer(
     const byProduct = new Map(lines.map((l) => [l.product_id, l]));
     const occurredAt = input.occurredAt ?? new Date();
 
-    for (const received of input.lines) {
+    for (const received of [...input.lines].sort((a, b) => a.productId.localeCompare(b.productId))) {
       const line = byProduct.get(received.productId);
       if (line === undefined) {
         throw new DomainError(
@@ -203,7 +274,9 @@ export async function receiveTransfer(
       }
       if (line.qty_received !== null) continue; // already receipted; replay-safe
 
-      const posted = await postMovementInTx(tx, {
+      // Nothing arrived: there is no movement to post (a ledger row of zero is
+      // not a fact), but the line is settled and the loss is raised below.
+      const posted = received.qtyReceived === 0 ? null : await postMovementInTx(tx, {
         productId: received.productId,
         branchId: transfer.destination_branch_id,
         qtyBase: Math.abs(received.qtyReceived),
@@ -217,9 +290,10 @@ export async function receiveTransfer(
 
       await tx
         .updateTable('transfer_line')
-        .set({ qty_received: received.qtyReceived, receipt_movement_seq: posted.seq })
+        .set({ qty_received: received.qtyReceived, receipt_movement_seq: posted?.seq ?? null })
         .where('id', '=', line.id)
         .execute();
+      line.qty_received = received.qtyReceived; // the same item twice in one request counts once
 
       // The variance rule a count uses, applied to the same kind of fact
       // arrived at differently: what should be here vs what is.
@@ -293,15 +367,7 @@ export async function cancelTransfer(
   input: { actorId: string; reason?: string | undefined },
 ): Promise<TransferView> {
   return db.transaction().execute(async (tx) => {
-    const transfer = await tx
-      .selectFrom('transfer')
-      .selectAll()
-      .where('id', '=', transferId)
-      .executeTakeFirst();
-
-    if (transfer === undefined) {
-      throw new DomainError('TRANSFER_NOT_FOUND', `No transfer ${transferId}`, { transferId });
-    }
+    const transfer = await lockTransfer(tx, transferId);
     if (transfer.state !== 'dispatched') {
       throw new DomainError(
         'TRANSFER_NOT_OPEN',
@@ -316,7 +382,17 @@ export async function cancelTransfer(
       .where('transfer_id', '=', transferId)
       .execute();
 
-    for (const line of lines) {
+    // Once any of it has been received, sending all of it back on paper would
+    // leave the received goods at both branches.
+    if (lines.some((l) => l.qty_received !== null)) {
+      throw new DomainError(
+        'TRANSFER_NOT_OPEN',
+        `Part of ${transfer.reference} has already been received, so it cannot be cancelled. Finish receiving it (enter 0 for anything that did not arrive), or send the goods back with a new transfer.`,
+        { transferId, state: transfer.state },
+      );
+    }
+
+    for (const line of [...lines].sort((a, b) => a.product_id.localeCompare(b.product_id))) {
       if (line.dispatch_movement_seq === null) continue;
       await postMovementInTx(tx, {
         productId: line.product_id,
@@ -349,6 +425,34 @@ export async function cancelTransfer(
     }
     return view;
   });
+}
+
+/** Stock of the item at the branch straight after a given ledger movement. */
+const balanceAt = (seqColumn: string) => sql<number | null>`(
+  SELECT sum(upto.qty_base) FROM stock_movement this
+  JOIN stock_movement upto ON upto.product_id = this.product_id AND upto.branch_id = this.branch_id AND upto.seq <= this.seq
+  WHERE this.seq = ${sql.ref(seqColumn)})`;
+/** What that movement itself did. */
+const movedBy = (seqColumn: string) => sql<number | null>`(SELECT qty_base FROM stock_movement WHERE seq = ${sql.ref(seqColumn)})`;
+
+/** What each branch holds of some items now, for the dispatch form to show before anything is sent. */
+export async function stockAtBoth(
+  db: Db,
+  q: { originBranchId: string; destinationBranchId?: string | undefined; productIds: string[] },
+): Promise<{ productId: string; origin: number; destination: number | null }[]> {
+  const rows = await db
+    .selectFrom('stock_on_hand')
+    .select(['product_id', 'branch_id', 'qty_base'])
+    .where('product_id', 'in', q.productIds)
+    .where('branch_id', 'in', [q.originBranchId, ...(q.destinationBranchId === undefined ? [] : [q.destinationBranchId])])
+    .execute();
+  const at = (productId: string, branchId: string): number =>
+    Number(rows.find((r) => r.product_id === productId && r.branch_id === branchId)?.qty_base ?? 0);
+  return q.productIds.map((productId) => ({
+    productId,
+    origin: at(productId, q.originBranchId),
+    destination: q.destinationBranchId === undefined ? null : at(productId, q.destinationBranchId),
+  }));
 }
 
 export async function getTransfer(db: Db, transferId: string): Promise<TransferView | undefined> {
@@ -391,14 +495,29 @@ export async function getTransfer(db: Db, transferId: string): Promise<TransferV
       'transfer_line.qty_dispatched as qtyDispatched',
       'transfer_line.qty_received as qtyReceived',
       'transfer_line.unit_cost as unitCost',
+      // Read back from the ledger itself, not worked out from the quantities on
+      // the transfer: this is the proof that the stock moved.
+      balanceAt('transfer_line.dispatch_movement_seq').as('originAfter'),
+      movedBy('transfer_line.dispatch_movement_seq').as('originMoved'),
+      balanceAt('transfer_line.receipt_movement_seq').as('destinationAfter'),
+      movedBy('transfer_line.receipt_movement_seq').as('destinationMoved'),
     ])
     .where('transfer_line.transfer_id', '=', transferId)
+    .orderBy('product.name', 'asc')
     .execute();
 
-  const lines: TransferLineView[] = lineRows.map((l) => {
+  const lines: TransferLineView[] = lineRows.map(({ originMoved, destinationMoved, ...l }) => {
     const variance = l.qtyReceived === null ? null : l.qtyReceived - Number(l.qtyDispatched);
     const valueImpact = variance === null || l.unitCost === null ? null : Number((variance * l.unitCost).toFixed(2));
-    return { ...l, variance, valueImpact };
+    const minus = (after: number | null, moved: number | null): number | null =>
+      after === null || moved === null ? null : Number((after - moved).toFixed(4));
+    return {
+      ...l,
+      variance,
+      valueImpact,
+      originBefore: minus(l.originAfter, originMoved),
+      destinationBefore: minus(l.destinationAfter, destinationMoved),
+    };
   });
 
   return { ...transfer, lines };
